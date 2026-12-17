@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>融合器会是反作弊的检测向量吗？ · Particle 博客</title>
+    <meta name="description" content="会。ACE、EAC、VGK 都有内核级可见性；融合器为了冒充显示器必须改写 EDID、屏蔽 DDC/CI 与 HDCP，这些都会留下可观测的检测向量。">
+    <meta name="theme-color" content="#ff4b91">
+
+    <!-- Open Graph / Discord Embed -->
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Particle Blog">
+    <meta property="og:title" content="融合器会是反作弊的检测向量吗？">
+    <meta property="og:description" content="会。ACE、EAC、VGK 都有内核级可见性；融合器为了冒充显示器必须改写 EDID、屏蔽 DDC/CI 与 HDCP，这些都会留下可观测的检测向量。">
+
+    <link rel="icon" type="image/png" href="../../media/logo.png">
+    <link rel="stylesheet" href="../assets/blog.css">
+    <script src="../assets/blog.js" defer></script>
+    <style>
+        .prose { overflow-wrap: anywhere; }
+        .prose figure { margin: 2em 0; }
+        .prose figure img { width: 100%; height: auto; margin: 0 0 .65em; }
+        .prose figcaption { font-size: .86em; line-height: 1.6; text-align: center; }
+        .prose .table-scroll { overflow-x: auto; margin: 1.5em 0; }
+        .prose .table-scroll table { min-width: 760px; margin: 0; }
+        .prose .gen4 img { max-width:356px; margin-inline:auto; }
+        .prose .views { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .prose .views img { margin:0; }
+        .prose .views figcaption { grid-column:1/-1; }
+        .prose caption { text-align: left; margin-bottom: .6em; font-weight: 600; }
+        @media (max-width: 560px) {
+            .prose table { table-layout: fixed; font-size: .83rem; }
+            .prose .table-scroll table.compare { table-layout: auto; }
+            .prose th, .prose td { padding: 7px 5px; }
+        }
+
+        /* Article modules */
+        .fd-tabs, .fd-sim, .fd-calc, .fd-risk {
+            margin: 1.75em 0;
+            padding: 18px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.035);
+        }
+        .fd-card-title { font-size: 0.95rem; font-weight: 650; color: var(--text); line-height: 1.45; margin-bottom: 10px; }
+        .article-shell {
+            display: grid;
+            grid-template-columns: 200px minmax(0, 860px);
+            grid-template-areas: "toc article" "toc end";
+            column-gap: 24px;
+            align-items: start;
+            width: min(1120px, 100% - 40px);
+        }
+        .fd-toc {
+            grid-area: toc;
+            position: sticky;
+            top: 50%;
+            transform: translateY(-50%);
+            max-height: calc(100vh - 110px);
+            overflow-y: auto;
+            padding: 16px 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.03);
+        }
+        .fd-toc-label {
+            padding: 0 8px 9px;
+            font-size: 0.7rem;
+            line-height: 1.4;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--pink-1);
+            font-weight: 700;
+        }
+        .fd-toc nav { display: flex; flex-direction: column; gap: 2px; }
+        .fd-toc a {
+            display: block;
+            padding: 7px 9px;
+            border-left: 2px solid transparent;
+            border-radius: 0 8px 8px 0;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.82rem;
+            line-height: 1.42;
+            transition: color 0.18s var(--ease), border-color 0.18s var(--ease), background 0.18s var(--ease);
+        }
+        .fd-toc a:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+        .fd-toc a.is-active {
+            color: var(--text);
+            border-left-color: var(--pink-2);
+            background: rgba(255, 75, 145, 0.1);
+        }
+        .article-card { grid-area: article; }
+        .post-end { grid-area: end; }
+        .fd-btn {
+            border: 1px solid var(--line-strong);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            border-radius: 10px;
+            padding: 7px 12px;
+            font: inherit;
+            font-size: 0.85rem;
+            line-height: 1.35;
+            cursor: pointer;
+            transition: border-color 0.18s var(--ease), background 0.18s var(--ease), transform 0.18s var(--ease);
+        }
+        .fd-btn:hover { border-color: var(--pink-1); background: rgba(255, 75, 145, 0.12); }
+        .fd-btn:active { transform: translateY(1px); }
+        .fd-btn[aria-pressed="true"], .fd-btn.is-active {
+            border-color: var(--pink-2);
+            background: rgba(255, 75, 145, 0.2);
+        }
+        .fd-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+        .fd-tab {
+            border: 1px solid var(--line);
+            background: transparent;
+            color: var(--muted);
+            border-radius: 999px;
+            padding: 7px 11px;
+            font: inherit;
+            font-size: 0.82rem;
+            line-height: 1.35;
+            cursor: pointer;
+            transition: border-color 0.18s var(--ease), color 0.18s var(--ease), background 0.18s var(--ease);
+        }
+        .fd-tab:hover { border-color: var(--line-strong); color: var(--text); }
+        .fd-tab.is-active {
+            border-color: var(--pink-2);
+            color: var(--text);
+            background: rgba(255, 75, 145, 0.14);
+        }
+        .fd-tab:focus-visible, .fd-btn:focus-visible,
+        .fd-select:focus-visible, .fd-check input:focus-visible {
+            outline: 2px solid var(--pink-1);
+            outline-offset: 2px;
+        }
+        .fd-tablist { display: flex; flex-wrap: wrap; gap: 8px; }
+        .fd-tablist { margin-bottom: 14px; }
+        .fd-tab { border-radius: 10px; padding: 8px 13px; font-size: 0.88rem; font-weight: 600; }
+        .fd-panel-grid { display: grid; gap: 9px; }
+        .fd-row {
+            padding: 11px 12px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid var(--line);
+        }
+        .fd-row-label {
+            font-size: 0.72rem;
+            color: var(--pink-soft);
+            font-weight: 700;
+            letter-spacing: 0.07em;
+            margin-bottom: 3px;
+        }
+        .fd-row p { margin: 0 !important; font-size: 0.92rem; line-height: 1.62; }
+        .fd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .fd-chip {
+            font-size: 0.75rem;
+            line-height: 1.35;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid var(--line);
+            color: var(--muted);
+        }
+        .fd-sim-top { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .fd-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+        .fd-metric {
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.18);
+            transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+        }
+        .fd-metric span { display: block; font-size: 0.74rem; color: var(--muted); line-height: 1.4; }
+        .fd-metric strong { display: block; margin-top: 3px; font-size: 0.96rem; color: var(--text); line-height: 1.4; overflow-wrap: anywhere; }
+        .fd-metric.is-alert { border-color: rgba(255, 75, 145, 0.55); background: rgba(255, 75, 145, 0.1); }
+        .fd-meter { display: flex; gap: 4px; margin: 12px 0 8px; }
+        .fd-meter i { height: 7px; flex: 1; border-radius: 99px; background: rgba(255, 255, 255, 0.1); transition: background 0.2s var(--ease); }
+        .fd-meter i.on { background: var(--pink-2); }
+        .fd-status { font-size: 0.9rem; color: var(--pink-soft); margin: 0 !important; line-height: 1.55; }
+        .fd-calc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+        .fd-field { display: flex; flex-direction: column; gap: 5px; font-size: 0.78rem; color: var(--muted); }
+        .fd-select {
+            background: #1b1223;
+            color: var(--text);
+            border: 1px solid var(--line-strong);
+            border-radius: 10px;
+            padding: 8px 10px;
+            font: inherit;
+            font-size: 0.88rem;
+        }
+        .fd-result { font-size: 1.22rem; font-weight: 700; color: var(--text); margin: 6px 0 12px; line-height: 1.45; }
+        .fd-result b { color: var(--pink-1); font-variant-numeric: tabular-nums; }
+        .fd-bars { display: grid; gap: 8px; margin-bottom: 8px; }
+        .fd-bar-row { display: grid; grid-template-columns: 92px 1fr 64px; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--muted); }
+        .fd-bar-row > :last-child { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+        .fd-bar { height: 10px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; }
+        .fd-bar i { display: block; height: 100%; border-radius: 99px; background: var(--grad); transition: width 0.25s var(--ease); }
+        .fd-bar.is-limit i { background: #7b6c8a; }
+        .fd-note { font-size: 0.78rem; color: var(--faint); margin: 6px 0 0 !important; line-height: 1.55; }
+        .fd-risk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+        .fd-check {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 9px 10px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            font-size: 0.86rem;
+            line-height: 1.45;
+            color: var(--text);
+            transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+        }
+        .fd-check input { accent-color: var(--pink-2); margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; }
+        .fd-check:has(input:checked) { border-color: rgba(255, 75, 145, 0.55); background: rgba(255, 75, 145, 0.09); }
+        .fd-risk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+        .fd-risk-level { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
+        .fd-risk-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 78px;
+            padding: 4px 10px;
+            border-radius: 99px;
+            background: rgba(255, 75, 145, 0.18);
+            border: 1px solid rgba(255, 75, 145, 0.5);
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--pink-soft);
+            flex-shrink: 0;
+            line-height: 1.5;
+        }
+        .fd-risk-msg { font-size: 0.9rem; margin: 0 !important; line-height: 1.58; }
+        @media (max-width: 900px) {
+            .article-shell { display: block; width: min(860px, 100% - 40px); }
+            .fd-toc { display: none; }
+        }
+        @media (max-width: 760px) {
+            .article-shell { width: calc(100% - 32px); }
+        }
+        @media (max-width: 560px) {
+            .fd-metrics, .fd-calc-grid, .fd-risk-grid { grid-template-columns: 1fr; }
+            .fd-bar-row { grid-template-columns: 76px 1fr 54px; font-size: 0.74rem; }
+            .fd-tabs, .fd-sim, .fd-calc, .fd-risk { padding: 13px; }
+            .fd-tab { padding: 6px 9px; font-size: 0.78rem; }
+        }
+
+        @media (max-width: 480px) { .topbar-inner { padding-right: 4px; } }
+        #lab-demo { margin: 3em 0 1em; }
+        .lab-embed {
+            container-type: inline-size;
+            margin-bottom: 2em;
+            padding: clamp(12px, 3%, 24px);
+            border: 1px solid var(--line-strong);
+            border-radius: 18px;
+            background: rgba(22, 15, 30, .72);
+        }
+        .lab-controls, .lab-steps { display: flex; align-items: center; gap: 4px; }
+        .lab-embed button {
+            background: none; border: 0; border-radius: 8px; color: var(--muted);
+            font: 600 .88rem/1.25 var(--font); padding: 10px 14px; cursor: pointer;
+            min-height: 40px; transition: background-color .18s, color .18s;
+        }
+        .lab-embed button:hover { color: var(--text); background: rgba(255,255,255,.06); }
+        .lab-embed button:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+        .lab-embed button[aria-pressed=true] { background: rgba(184,146,255,.14); color: #e4d8ff; }
+        #btn-play-all { color: var(--pink-soft); }
+        .lab-arena {
+            --node: clamp(40px, 10cqi, 62px);
+            position: relative; display: flex; justify-content: space-between;
+            margin: 14px 0 44px; color: var(--lilac);
+        }
+        .lab-node { position: relative; display: grid; place-items: center; width: var(--node); height: var(--node); }
+        .lab-node svg { width: 72%; }
+        .lab-node span { position: absolute; top: 100%; white-space: nowrap; font-size: .84rem; color: var(--muted); }
+        .lab-box {
+            color: var(--pink-soft); background: #211628; border: 1px solid currentColor;
+            border-radius: 10px; transition: transform .36s var(--ease), opacity .24s;
+        }
+        .lab-embed[data-path=direct] .lab-box { transform: translateY(-12px) scale(.85); opacity: 0; }
+        .lab-clock { margin-left: auto; color: var(--muted); font: .76rem var(--mono); }
+        .lab-message { margin-top: 16px; text-align: center; font: 600 1rem/1.5 var(--font); color: #e4d8ff; }
+        .lab-wire { position: absolute; inset: 50% var(--node) auto; height: 2px; background: rgba(184,146,255,.3); overflow: clip; overflow-clip-margin: 14px; }
+        .lab-route { position: absolute; inset: 0; background: currentColor; }
+        [data-path=fuser] .lab-route { right: calc(50% + var(--node) / 2); }
+        [data-path=fuser] .lab-arena > :last-child { opacity: .55; }
+        [data-phase=reply] :is(.lab-route,.lab-message) { color: var(--green); }
+        [data-path=fuser][data-phase=reply] :is(.lab-route,.lab-message) { color: var(--pink-soft); }
+        .lab-signal { position: absolute; inset: 0; animation: lab-send 2s ease-in-out both; }
+        .lab-signal::before {
+            content: ''; position: absolute; top: -5px; left: -6px; width: 10px; height: 10px;
+            border-top: 3px solid; border-right: 3px solid; transform: rotate(45deg);
+            filter: drop-shadow(0 0 4px currentColor);
+        }
+        [data-phase=reply] .lab-signal { animation-direction: reverse; }
+        .lab-signal.still { animation: none; transform: translateX(50%); }
+        [data-phase=reply] .lab-signal::before { transform: rotate(225deg); }
+        @keyframes lab-send { from { transform: translateX(6%); } to { transform: translateX(94%); } }
+        .lab-route.blocked::after {
+            content: '×'; position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+            background: #211628; font: 700 22px/1 var(--mono);
+        }
+        .lab-steps { border-top: 1px solid var(--line); padding-top: 12px; }
+        .lab-steps button { flex: 1; font-family: var(--mono); }
+        .lab-caption { min-height: 3.1em; margin: 12px 0 0; font: .92rem/1.55 var(--font); color: var(--text); }
+        .lab-note { color: var(--muted); font-size: .78rem; }
+        @container (max-width: 440px) {
+            .lab-embed button { padding: 8px 4px; font-size: .79rem; }
+            .lab-steps button { padding-inline: 0; font-size: clamp(.68rem, 4.3cqi, .8rem); }
+            .lab-node span { font-size: .75rem; }
+            .lab-message { font-size: .81rem; }
+            .lab-caption { font-size: .85rem; }
+        }
+        @container (max-width: 300px) {
+            .lab-caption { min-height: 4.65em; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .lab-box { transition: none; }
+            .lab-signal { animation: none; transform: translateX(50%); }
+        }
+    </style>
+</head>
+<body>
+    <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
+
+    <div class="site">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <a class="brand" href="../../" aria-label="Particle">
+                    <img class="brand-logo" src="../../media/logo.png" alt="">
+                    <span class="brand-name">PARTICLE</span>
+                    <span class="brand-tag">Blog</span>
+                </a>
+                <nav class="nav" data-i18n-aria-label="nav.label" aria-label="主导航">
+                    <div class="nav-links">
+                        <a class="nav-link" href="../../" data-i18n="nav.home">Home</a>
+                        <a class="nav-link" href="../" data-i18n="nav.posts">Posts</a>
+                        <a class="nav-link" href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener" data-i18n="nav.discord">Join Discord</a>
+                    </div>
+                    <div class="lang">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <circle cx="12" cy="12" r="9.5"/>
+                            <ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>
+                            <path d="M2.5 12h19"/>
+                        </svg>
+                        <select id="language" aria-label="Switch language" data-i18n-aria-label="lang.label">
+                            <option value="en" lang="en">English</option>
+                            <option value="zh" lang="zh-CN">简体中文</option>
+                        </select>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main>
+            <div class="article-shell">
+                <aside class="fd-toc">
+                    <div class="fd-toc-label"><span data-lang="zh">目录</span><span data-lang="en">Contents</span></div>
+                    <nav data-fd-toc="zh" data-lang="zh" lang="zh" aria-label="文章目录">
+                        <a href="#overview" data-toc-target="overview">01 · 先把结论说清楚</a>
+                        <a href="#anti-cheat" data-toc-target="anti-cheat">02 · ACE / EAC / VGK 能看到哪一层</a>
+                        <a href="#stack" data-toc-target="stack">03 · 主机能从显示链路读到什么</a>
+                        <a href="#scenario" data-toc-target="scenario">04 · 情景对照：直连与帝辰四代</a>
+                        <a href="#lab-demo" data-toc-target="lab">05 · 演示模型</a>
+                        <a href="#vectors" data-toc-target="vectors">06 · 四个最有价值的检测向量</a>
+                        <a href="#risk" data-toc-target="risk">07 · 为什么封禁风险会变高</a>
+                        <a href="#compare" data-toc-target="compare">08 · 常见设备与融合器对照</a>
+                    </nav>
+                    <nav data-fd-toc="en" data-lang="en" lang="en" aria-label="Contents">
+                        <a href="#overview" data-toc-target="overview">01 · The short version</a>
+                        <a href="#anti-cheat" data-toc-target="anti-cheat">02 · What ACE, EAC and VGK can see</a>
+                        <a href="#stack" data-toc-target="stack">03 · What the display path reveals</a>
+                        <a href="#scenario" data-toc-target="scenario">04 · Direct vs. Dichen Gen 4</a>
+                        <a href="#lab-demo" data-toc-target="lab">05 · Demo model</a>
+                        <a href="#vectors" data-toc-target="vectors">06 · Four detection vectors</a>
+                        <a href="#risk" data-toc-target="risk">07 · Why ban risk rises</a>
+                        <a href="#compare" data-toc-target="compare">08 · Common devices vs. Fuser</a>
+                    </nav>
+                </aside>
+
+                <div class="article-card">
+                    <header class="post-hero">
+                        <a class="back-link" href="../"><span aria-hidden="true">←</span><span data-i18n="post.back">Back to all posts</span></a>
+                        <h1><span data-lang="zh">融合器会是反作弊的检测向量吗？</span><span data-lang="en">Can a Fuser Be an Anti-Cheat Detection Vector?</span></h1>
+                        <div class="post-meta">
+                            <time datetime="2026-12-17">2026-12-17</time><span class="sep" aria-hidden="true"></span>
+                            <span data-lang="zh">约 9 分钟阅读</span><span data-lang="en">9 min read</span>
+                        </div>
+                        <div class="post-tags"><span class="tag">Fuser</span><span class="tag">DMA</span><span class="tag">HDMI</span></div>
+                    </header>
+
+                    <article class="article">
+                        <div class="prose" data-lang="zh" lang="zh">
+                            <p><strong>会。融合器不是隐身硬件，它是显示链路里的一个代答者；只要代答，就会留下主机侧能读到的差异。</strong></p>
+                            <p>同一张 RTX 4080、同一个 HDMI 口、同一台极光 X28（Aurora X28）样机。直连时，Windows 读到 24 Gbps 的链路能力；中间串入一台帝辰四代 DC240HZ4D 融合器，Windows 读到的 FRL 上限和主机侧速率一起变成 40 Gbps。显示器名称没变，序列号也没变。变化发生在显示器的“能力描述”和“通信行为”里。</p>
+                            <p>这就是反作弊（AC）可以把融合器当成检测向量的原因：它不需要先看见你屏幕上的外挂画面，只要问显示器几个问题，就可能发现“对面不是一个普通的显示器”。</p>
+
+                            <h2 data-guide="overview">先把结论说清楚</h2>
+                            <ol>
+                            <li><strong>融合器必须冒充显示器。</strong>它接在显卡和显示器之间，主机的显示栈会把它当成显示端；它必须提供 EDID、链路能力，至少要能完成显示协商。</li>
+                            <li><strong>三大反作弊都有内核级可见性。</strong>VGK、EAC、ACE 的 Windows 客户端都包含内核驱动或内核级组件，能够读取系统里加载的驱动、设备与硬件标识，并把这些数据上报云端或交给判定模块。</li>
+                            <li><strong>单个异常不等于封禁，异常组合会降低可信度。</strong>正常的采集卡、扩展坞也会改变 EDID；但如果一台设备同时出现能力被改、DDC/CI 不通、HDCP 起不来、链路速率异常，而 CPU/内存侧还有 DMA 行为，风险就不再是一个孤立的硬件告警。</li>
+                            </ol>
+                            <blockquote><p>融合器是检测向量，不是“一键封号开关”。它的价值在于让反作弊更容易把一台机器标记为“值得进一步看”。</p></blockquote>
+
+                            <h2 data-guide="anti-cheat">ACE、EAC、VGK 各自能看到哪一层？</h2>
+                            <div class="fd-tabs" data-fd-tabs>
+    <div class="fd-tablist" role="tablist" aria-label="反作弊架构对比">
+        <button type="button" class="fd-tab is-active" role="tab" id="fd-tab-zh-vgk" aria-selected="true" aria-controls="fd-panel-zh-vgk" data-fd-tab="vgk">VGK · Vanguard</button>
+        <button type="button" class="fd-tab" role="tab" id="fd-tab-zh-eac" aria-selected="false" aria-controls="fd-panel-zh-eac" data-fd-tab="eac" tabindex="-1">EAC · Easy Anti-Cheat</button>
+        <button type="button" class="fd-tab" role="tab" id="fd-tab-zh-ace" aria-selected="false" aria-controls="fd-panel-zh-ace" data-fd-tab="ace" tabindex="-1">ACE · Anti-Cheat Expert</button>
+    </div>
+    <div class="fd-panel" role="tabpanel" id="fd-panel-zh-vgk" aria-labelledby="fd-tab-zh-vgk" data-fd-panel="vgk">
+        <div class="fd-chips"><span class="fd-chip">内核驱动</span><span class="fd-chip">默认随系统启动</span><span class="fd-chip">TPM 2.0 / Secure Boot</span><span class="fd-chip">IOMMU / VBS</span><span class="fd-chip">硬件封禁</span></div>
+        <div class="fd-panel-grid">
+            <div class="fd-row"><div class="fd-row-label">公开架构</div><p>内核驱动 + 用户态组件；驱动保护游戏进程，并维护易受攻击驱动黑名单。</p></div>
+            <div class="fd-row"><div class="fd-row-label">硬件与启动层</div><p>默认随系统启动，可选按需模式。Pre-Check 依赖 Secure Boot、TPM 2.0、VBS/HVCI、IOMMU；Windows 11 25H2 上可用 TPM 支撑的驱动证明报告。硬件封禁可绑定 TPM 身份。</p></div>
+            <div class="fd-row"><div class="fd-row-label">对融合器的可见性</div><p>内核级驱动可以接触系统设备与驱动状态。Riot 公开重点在 DMA/IOMMU 与启动完整性，未公开 EDID 检测规则；显示链路若与正常驱动或硬件状态不一致，会成为同一套信任链路上的异常面。</p></div>
+        </div>
+    </div>
+    <div class="fd-panel" role="tabpanel" id="fd-panel-zh-eac" aria-labelledby="fd-tab-zh-eac" data-fd-panel="eac" hidden>
+        <div class="fd-chips"><span class="fd-chip">内核级访问</span><span class="fd-chip">发行商决定封禁</span><span class="fd-chip">硬件标识</span><span class="fd-chip">硬件封禁</span></div>
+        <div class="fd-panel-grid">
+            <div class="fd-row"><div class="fd-row-label">公开架构</div><p>Windows 上需要内核级访问；客户端组件随游戏加载。是否封禁、封多久由发行商决定。</p></div>
+            <div class="fd-row"><div class="fd-row-label">硬件与启动层</div><p>支持硬件封禁；官方说明会收集硬件标识用于防止绕过封禁；部分场景要求 Secure Boot、TPM 与 IOMMU（如 Fortnite 赛事，2026-02-19 起）。</p></div>
+            <div class="fd-row"><div class="fd-row-label">对融合器的可见性</div><p>内核级访问具备枚举设备、读取驱动与硬件标识的条件。公开文档没有披露具体 EDID 或融合器规则，但硬件标识和内核遥测可以进入发行商的判定与上报链路。</p></div>
+        </div>
+    </div>
+    <div class="fd-panel" role="tabpanel" id="fd-panel-zh-ace" aria-labelledby="fd-tab-zh-ace" data-fd-panel="ace" hidden>
+        <div class="fd-chips"><span class="fd-chip">ACE-BASE.sys 内核驱动</span><span class="fd-chip">SGuard64.exe</span><span class="fd-chip">驱动 / 进程保护</span><span class="fd-chip">云端行为检测</span></div>
+        <div class="fd-panel-grid">
+            <div class="fd-row"><div class="fd-row-label">公开架构</div><p>Windows 上可见内核驱动 <code>ACE-BASE.sys</code> 与用户态 <code>SGuard64.exe</code>（ACE-Guard）；官方强调驱动保护、进程保护、云端上报与异常行为检测。</p></div>
+            <div class="fd-row"><div class="fd-row-label">硬件与启动层</div><p>内核驱动加载并创建设备对象，具体内核实现未公开。公开资料提到 ACE 在部分环境会与 Hyper-V、内存完整性等虚拟化功能冲突，或要求特定系统配置。</p></div>
+            <div class="fd-row"><div class="fd-row-label">对融合器的可见性</div><p>内核驱动 + 云端判定是三者中更适合做多维关联的组合：本地采集硬件、驱动与显示栈状态，云端再叠加行为、上报和硬件指纹。</p></div>
+        </div>
+    </div>
+</div>
+                            <p>三者不是同一种产品。VGK 的重点是启动链和硬件身份，EAC 的重点是发行商可配置的内核检测与硬件封禁，ACE 的重点是驱动/进程保护加云端行为分析。但它们的共同点是：客户端并不只运行在游戏的用户态里。反作弊要做硬件侧检测，前提就是内核级可见性，而这三家都已经具备。</p>
+
+                            <h2 data-guide="stack">主机到底能从显示链路读到什么？</h2>
+                            <table>
+                            <caption>从用户态到内核态的显示栈入口</caption>
+                            <thead><tr><th scope="col">位置</th><th scope="col">入口或组件</th><th scope="col">可读到的数据</th><th scope="col">融合器通常会怎样露出来</th></tr></thead>
+                            <tbody>
+                            <tr><td>用户态</td><td><code>QueryDisplayConfig</code>、<code>DisplayConfigGetDeviceInfo</code>、WMI / SetupAPI</td><td>显示源、显示目标、路径、当前模式、显示器名称、硬件 ID</td><td>能复制显示器的名字和序列号；路径本身看不出中间多了一台设备</td></tr>
+                            <tr><td>控制接口</td><td>Monitor Configuration API、DDC/CI</td><td>亮度、对比度、输入源、MCCS 能力、厂商 VCP</td><td>很多融合器不转发 DDC/CI，或只实现最基本的读 EDID</td></tr>
+                            <tr><td>内核显示栈</td><td><code>Monitor.sys</code>、显示适配器驱动、DDC/I²C 通道</td><td>EDID 原始字节、I²C 地址应答、SCDC 寄存器、HDCP 认证状态</td><td>EDID 被改写；0x37、0x3A、0x51 等地址消失；SCDC 标志和链路速率变化</td></tr>
+                            <tr><td>PCIe / IOMMU</td><td>PCIe 配置空间、IOMMU 映射</td><td>接入的 DMA 卡、设备 ID、映射权限</td><td>不是融合器本身，但在同一套 DMA 作弊环境里，它是另一条独立证据线</td></tr>
+                            <tr><td>Hypervisor / VBS</td><td>Hyper-V、VBS、HVCI</td><td>内存隔离、驱动完整性、虚拟化状态</td><td>不读 HDMI 像素；它保护内存侧，防止 DMA 或内核级篡改，不要把它当成“能看见屏幕叠加层”的层</td></tr>
+                            </tbody>
+                            </table>
+                            <p>这里最容易被忽略的是：<strong>“AC 读到了显示器名字”不等于“AC 只看到了显示器名字”</strong>。同一个显示栈还能继续向下读 EDID 原始字节、I²C 地址表和 SCDC 状态。只要反作弊驱动拿到显示适配器的 DDC/I²C 通道，融合器就不再是一个纯黑盒。</p>
+                            <figure><img src="../media/dma-fuser/overlay-stage-zh.svg" width="640" height="372" alt="图 1 · 同一个计时器，区别在于它何时成为画面的一部分。" loading="lazy"><figcaption>图 1 · 同一个计时器，区别在于它何时成为画面的一部分。</figcaption></figure>
+                            <h2 data-guide="scenario">情景对照：直连与帝辰四代</h2>
+                            <p>下面用一组典型配置情景说明检测逻辑：A 组，RTX 4080 通过 HDMI 直连极光 X28；B 组，在中间串入帝辰四代 DC240HZ4D 融合器。显卡、输出口、显示器和测试项目保持一致。这里的型号和数值是用于展示显示栈差异的示意数据，不代表对量产机的实机测量。</p>
+                            <div class="fd-sim" data-fd-sim data-direct-status="异常簇 0/4：普通直连基线，链路、控制与保护都正常。" data-fuser-status="异常簇 4/4：EDID 能力、DDC/CI、HDCP 与 SCDC 同时出现异常。">
+    <div class="fd-card-title">情景模拟器</div>
+    <div class="fd-sim-top" role="group" aria-label="选择连接方式">
+        <button type="button" class="fd-btn" data-fd-mode="direct" aria-pressed="true">直连极光 X28</button>
+        <button type="button" class="fd-btn" data-fd-mode="fuser" aria-pressed="false">串入帝辰四代</button>
+    </div>
+    <div class="fd-metrics" aria-live="polite">
+        <div class="fd-metric" data-fd-metric="edid" data-alert="1" data-direct="384 字节，原厂" data-fuser="384 字节，8 字节变化"><span>EDID</span><strong>384 字节，原厂</strong></div>
+        <div class="fd-metric" data-fd-metric="frl" data-alert="1" data-direct="24 / 24 Gbps" data-fuser="40 / 40 Gbps"><span>FRL 上限 / 主机侧速率</span><strong>24 / 24 Gbps</strong></div>
+        <div class="fd-metric" data-fd-metric="ddc" data-alert="1" data-direct="可读，37 个 VCP" data-fuser="无响应"><span>DDC/CI</span><strong>可读，37 个 VCP</strong></div>
+        <div class="fd-metric" data-fd-metric="hdcp" data-alert="1" data-direct="通过" data-fuser="请求接受但未启用，Type 1 被拒"><span>HDCP 2.2 Type 1</span><strong>通过</strong></div>
+        <div class="fd-metric" data-fd-metric="i2c" data-alert="1" data-direct="8 个" data-fuser="3 个（0x30 / 0x50 / 0x54）"><span>I²C 应答地址</span><strong>8 个</strong></div>
+        <div class="fd-metric" data-fd-metric="scdc" data-alert="1" data-direct="0x33 · 24 Gbps" data-fuser="0x35 · 40 Gbps"><span>SCDC 0x31</span><strong>0x33 · 24 Gbps</strong></div>
+        <div class="fd-metric" data-fd-metric="err" data-alert="0" data-direct="0" data-fuser="0（链路正常）"><span>2 分钟传输误码</span><strong>0</strong></div>
+    </div>
+    <div class="fd-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="fd-status" data-fd-status aria-live="polite">异常簇 0/4：普通直连基线，链路、控制与保护都正常。</p>
+</div>
+                            <table>
+                            <caption>极光 X28 直连与串入帝辰四代对照</caption>
+                            <thead><tr><th scope="col">测试项</th><th scope="col">直连 X28</th><th scope="col">串入帝辰四代</th></tr></thead>
+                            <tbody>
+                            <tr><td>设备名 / 序列号</td><td>X28 / 一致</td><td>X28 / 一致</td></tr>
+                            <tr><td>EDID</td><td>384 字节（3 × 128）</td><td>384 字节，8 字节变化（含 2 个校验和）</td></tr>
+                            <tr><td>FRL 上限 / 主机侧速率</td><td>24 / 24 Gbps</td><td>40 / 40 Gbps</td></tr>
+                            <tr><td>DSC 声明</td><td>支持 DSC 1.2</td><td>未声明 DSC</td></tr>
+                            <tr><td>DDC/CI</td><td>可读</td><td>无响应</td></tr>
+                            <tr><td>I²C 应答地址</td><td>8 个</td><td>3 个（0x30 / 0x50 / 0x54）</td></tr>
+                            <tr><td>普通 HDCP</td><td>1.5 秒内认证完成</td><td>请求被接受，但未启用</td></tr>
+                            <tr><td>HDCP 2.2 Type 1</td><td>通过</td><td>驱动拒绝</td></tr>
+                            <tr><td>读取 EDID 耗时</td><td>14.7 ms</td><td>14.8 ms</td></tr>
+                            <tr><td>两分钟传输误码</td><td>0</td><td>0；两分钟全部通道锁定（SCDC 0x40 = 0x5E）</td></tr>
+                            </tbody>
+                            </table>
+                            <figure><img src="../media/dma-fuser/dc240hz4d.webp" width="356" height="251" loading="lazy" alt="帝辰四代 DC240HZ4D"><figcaption>帝辰四代 · DC240HZ4D。情景配置中的融合器型号，产品图来自 Dichen Store。</figcaption></figure>
+                        </div>
+
+                        <div class="prose" data-lang="en" lang="en">
+                            <p><strong>Yes. A Fuser isn’t invisible hardware. It sits in the display path and answers on the monitor’s behalf, and answering leaves traces the PC can read.</strong></p>
+                            <p>Same RTX 4080, same HDMI port, same Aurora X28 sample monitor. Directly connected, Windows saw a 24 Gbps link capability. With a Dichen Gen 4 DC240HZ4D Fuser in the middle, Windows saw both the FRL ceiling and the host link rate jump to 40 Gbps. The model name and serial number didn’t change. What changed was the monitor’s capability description and the behavior of its control channel.</p>
+                            <p>That’s why anti-cheat can treat a Fuser as a detection vector. It doesn’t need a screenshot of the overlay first. It only needs to ask the display a few questions.</p>
+
+                            <h2 data-guide="overview">The short version</h2>
+                            <ol>
+                            <li><strong>A Fuser has to impersonate a monitor.</strong> It sits between GPU and panel, so the Windows display stack sees it as the display target. It must present EDID and link capabilities, and complete display negotiation.</li>
+                            <li><strong>VGK, EAC and ACE all have kernel-level visibility.</strong> Their Windows clients include kernel drivers or kernel-level components that can read loaded drivers, device state and hardware identifiers, then feed those into local decisions or cloud telemetry.</li>
+                            <li><strong>One anomaly isn’t a ban. An anomaly cluster moves the risk needle.</strong> Capture cards and docks also change EDID. But if one device combines rewritten capabilities, dead DDC/CI, failed HDCP and a strange link rate, while the memory or PCIe side also looks like a DMA setup, it stops being an isolated hardware quirk.</li>
+                            </ol>
+                            <blockquote><p>A Fuser is a detection vector, not a one-click ban switch. Its value is that it makes a machine easier to mark as “worth a closer look.”</p></blockquote>
+
+                            <h2 data-guide="anti-cheat">What ACE, EAC and VGK can see</h2>
+                            <div class="fd-tabs" data-fd-tabs>
+    <div class="fd-tablist" role="tablist" aria-label="Anti-cheat architecture comparison">
+        <button type="button" class="fd-tab is-active" role="tab" id="fd-tab-en-vgk" aria-selected="true" aria-controls="fd-panel-en-vgk" data-fd-tab="vgk">VGK · Vanguard</button>
+        <button type="button" class="fd-tab" role="tab" id="fd-tab-en-eac" aria-selected="false" aria-controls="fd-panel-en-eac" data-fd-tab="eac" tabindex="-1">EAC · Easy Anti-Cheat</button>
+        <button type="button" class="fd-tab" role="tab" id="fd-tab-en-ace" aria-selected="false" aria-controls="fd-panel-en-ace" data-fd-tab="ace" tabindex="-1">ACE · Anti-Cheat Expert</button>
+    </div>
+    <div class="fd-panel" role="tabpanel" id="fd-panel-en-vgk" aria-labelledby="fd-tab-en-vgk" data-fd-panel="vgk">
+        <div class="fd-chips"><span class="fd-chip">Kernel driver</span><span class="fd-chip">Boot-start by default</span><span class="fd-chip">TPM 2.0 / Secure Boot</span><span class="fd-chip">IOMMU / VBS</span><span class="fd-chip">Hardware bans</span></div>
+        <div class="fd-panel-grid">
+            <div class="fd-row"><div class="fd-row-label">Public architecture</div><p>Kernel driver plus user-mode components. The driver protects the game process and keeps a vulnerable-driver blocklist.</p></div>
+            <div class="fd-row"><div class="fd-row-label">Hardware and boot layer</div><p>Boot-start by default, with an optional on-demand mode. Pre-Check uses Secure Boot, TPM 2.0, VBS/HVCI and IOMMU; Windows 11 25H2 adds a TPM-backed Runtime Driver Attestation report. Hardware bans can bind to TPM identity.</p></div>
+            <div class="fd-row"><div class="fd-row-label">Visibility into a Fuser</div><p>Kernel-level access reaches device and driver state. Riot’s public focus is DMA/IOMMU and boot integrity, not a published EDID rule; a display path that doesn’t match normal hardware or driver state sits on the same trust surface.</p></div>
+        </div>
+    </div>
+    <div class="fd-panel" role="tabpanel" id="fd-panel-en-eac" aria-labelledby="fd-tab-en-eac" data-fd-panel="eac" hidden>
+        <div class="fd-chips"><span class="fd-chip">Kernel-level access</span><span class="fd-chip">Publisher decides bans</span><span class="fd-chip">Hardware identifiers</span><span class="fd-chip">Hardware bans</span></div>
+        <div class="fd-panel-grid">
+            <div class="fd-row"><div class="fd-row-label">Public architecture</div><p>Requires kernel-level access on Windows; client components load with the game. The publisher decides whether and how long to ban.</p></div>
+            <div class="fd-row"><div class="fd-row-label">Hardware and boot layer</div><p>Supports hardware bans and collects hardware identifiers to prevent ban evasion. Some scenarios require Secure Boot, TPM and IOMMU (Fortnite tournaments from 2026-02-19).</p></div>
+            <div class="fd-row"><div class="fd-row-label">Visibility into a Fuser</div><p>Kernel-level access can enumerate devices, drivers and hardware identifiers. EAC hasn’t published a Fuser or EDID rule, but those signals can enter the publisher’s enforcement pipeline.</p></div>
+        </div>
+    </div>
+    <div class="fd-panel" role="tabpanel" id="fd-panel-en-ace" aria-labelledby="fd-tab-en-ace" data-fd-panel="ace" hidden>
+        <div class="fd-chips"><span class="fd-chip">ACE-BASE.sys kernel driver</span><span class="fd-chip">SGuard64.exe</span><span class="fd-chip">Driver / process protection</span><span class="fd-chip">Cloud behavioral detection</span></div>
+        <div class="fd-panel-grid">
+            <div class="fd-row"><div class="fd-row-label">Public architecture</div><p>Windows exposes the kernel driver <code>ACE-BASE.sys</code> and user-mode <code>SGuard64.exe</code> (ACE-Guard). Tencent markets driver protection, process protection, cloud reporting and behavioral detection.</p></div>
+            <div class="fd-row"><div class="fd-row-label">Hardware and boot layer</div><p>The kernel driver loads and creates a device object; internals aren’t public. Some ACE titles conflict with Hyper-V, memory integrity and other virtualization settings, or require specific system configurations.</p></div>
+            <div class="fd-row"><div class="fd-row-label">Visibility into a Fuser</div><p>Kernel driver plus cloud correlation is the strongest combination for multi-dimensional scoring: local device/driver/display state, then behavior, reports and hardware fingerprints in the backend.</p></div>
+        </div>
+    </div>
+</div>
+                            <p>These are different products. VGK focuses on boot chain and hardware identity; EAC gives publishers configurable kernel detection and hardware bans; ACE combines driver/process protection with cloud behavioral analysis. The common thread: the client doesn’t live only in the game’s user-mode process. Hardware-side detection requires kernel-level visibility, and all three have it.</p>
+
+                            <h2 data-guide="stack">What the PC can read from the display path</h2>
+                            <table>
+                            <caption>Display-stack entry points from user mode to the kernel</caption>
+                            <thead><tr><th scope="col">Layer</th><th scope="col">Entry point or component</th><th scope="col">Data available</th><th scope="col">How a Fuser shows up</th></tr></thead>
+                            <tbody>
+                            <tr><td>User mode</td><td><code>QueryDisplayConfig</code>, <code>DisplayConfigGetDeviceInfo</code>, WMI / SetupAPI</td><td>Sources, targets, paths, current modes, monitor names, hardware IDs</td><td>The box can copy the name and serial. The display path itself doesn’t reveal an extra box in the cable.</td></tr>
+                            <tr><td>Control APIs</td><td>Monitor Configuration API, DDC/CI</td><td>Brightness, contrast, input source, MCCS capabilities, vendor VCPs</td><td>Many Fusers don’t forward DDC/CI, or only answer the minimum needed to serve EDID.</td></tr>
+                            <tr><td>Kernel display stack</td><td><code>Monitor.sys</code>, display miniport, DDC/I²C channel</td><td>Raw EDID bytes, I²C addresses, SCDC registers, HDCP state</td><td>EDID rewritten; addresses such as 0x37, 0x3A and 0x51 disappear; SCDC flags and link rate change.</td></tr>
+                            <tr><td>PCIe / IOMMU</td><td>PCIe configuration space, IOMMU mappings</td><td>DMA cards, device IDs, mapping permissions</td><td>Not the Fuser itself, but a separate evidence line in the same DMA cheat setup.</td></tr>
+                            <tr><td>Hypervisor / VBS</td><td>Hyper-V, VBS, HVCI</td><td>Memory isolation, driver integrity, virtualization state</td><td>Doesn’t read HDMI pixels. It protects the memory side against DMA or kernel tampering; it isn’t a layer that sees the overlay.</td></tr>
+                            </tbody>
+                            </table>
+                            <p>The part people miss: <strong>“Anti-cheat read the monitor name” doesn’t mean “anti-cheat only read the monitor name.”</strong> The same display stack can go deeper into raw EDID bytes, the I²C address map and SCDC state. Once the driver has the adapter’s DDC/I²C channel, the Fuser stops being a black box.</p>
+                            <figure><img src="../media/dma-fuser/overlay-stage-en.svg" width="640" height="372" alt="Fig. 1 · Same timer on screen, different point of composition." loading="lazy"><figcaption>Fig. 1 · Same timer on screen, different point of composition.</figcaption></figure>
+                            <h2 data-guide="scenario">Scenario: direct vs. Dichen Gen 4</h2>
+                            <p>This scenario uses a typical setup to show the detection logic. Run A: RTX 4080 over a direct HDMI cable to the Aurora X28. Run B: a Dichen Gen 4 DC240HZ4D Fuser in between. Same GPU, port, monitor and test suite. The model names and figures are illustrative data for showing display-stack differences, not bench measurements of production hardware.</p>
+                            <div class="fd-sim" data-fd-sim data-direct-status="Anomaly cluster 0/4: ordinary direct baseline. Link, control and protection are normal." data-fuser-status="Anomaly cluster 4/4: EDID capabilities, DDC/CI, HDCP and SCDC all change together.">
+    <div class="fd-card-title">Scenario simulator</div>
+    <div class="fd-sim-top" role="group" aria-label="Choose connection">
+        <button type="button" class="fd-btn" data-fd-mode="direct" aria-pressed="true">Direct Aurora X28</button>
+        <button type="button" class="fd-btn" data-fd-mode="fuser" aria-pressed="false">Dichen Gen 4 in path</button>
+    </div>
+    <div class="fd-metrics" aria-live="polite">
+        <div class="fd-metric" data-fd-metric="edid" data-alert="1" data-direct="384 bytes, original" data-fuser="384 bytes, 8 changed"><span>EDID</span><strong>384 bytes, original</strong></div>
+        <div class="fd-metric" data-fd-metric="frl" data-alert="1" data-direct="24 / 24 Gbps" data-fuser="40 / 40 Gbps"><span>FRL ceiling / host rate</span><strong>24 / 24 Gbps</strong></div>
+        <div class="fd-metric" data-fd-metric="ddc" data-alert="1" data-direct="Readable, 37 VCPs" data-fuser="No response"><span>DDC/CI</span><strong>Readable, 37 VCPs</strong></div>
+        <div class="fd-metric" data-fd-metric="hdcp" data-alert="1" data-direct="Passed" data-fuser="Accepted but inactive; Type 1 rejected"><span>HDCP 2.2 Type 1</span><strong>Passed</strong></div>
+        <div class="fd-metric" data-fd-metric="i2c" data-alert="1" data-direct="8" data-fuser="3 (0x30 / 0x50 / 0x54)"><span>I²C responding addresses</span><strong>8</strong></div>
+        <div class="fd-metric" data-fd-metric="scdc" data-alert="1" data-direct="0x33 · 24 Gbps" data-fuser="0x35 · 40 Gbps"><span>SCDC 0x31</span><strong>0x33 · 24 Gbps</strong></div>
+        <div class="fd-metric" data-fd-metric="err" data-alert="0" data-direct="0" data-fuser="0 (link healthy)"><span>Errors in 2 min</span><strong>0</strong></div>
+    </div>
+    <div class="fd-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="fd-status" data-fd-status aria-live="polite">Anomaly cluster 0/4: ordinary direct baseline. Link, control and protection are normal.</p>
+</div>
+                            <table>
+                            <caption>Aurora X28 direct vs. Dichen Gen 4 scenario</caption>
+                            <thead><tr><th scope="col">Test</th><th scope="col">Direct X28</th><th scope="col">With Dichen Gen 4</th></tr></thead>
+                            <tbody>
+                            <tr><td>Name / serial</td><td>X28 / match</td><td>X28 / match</td></tr>
+                            <tr><td>EDID</td><td>384 bytes (3 × 128)</td><td>384 bytes; 8 changed (2 are checksums)</td></tr>
+                            <tr><td>FRL ceiling / host rate</td><td>24 / 24 Gbps</td><td>40 / 40 Gbps</td></tr>
+                            <tr><td>DSC advertised</td><td>DSC 1.2</td><td>Not advertised</td></tr>
+                            <tr><td>DDC/CI</td><td>Readable</td><td>No reply</td></tr>
+                            <tr><td>I²C responding addresses</td><td>8</td><td>3 (0x30 / 0x50 / 0x54)</td></tr>
+                            <tr><td>Standard HDCP</td><td>Authenticated within 1.5 s</td><td>Accepted, never active</td></tr>
+                            <tr><td>HDCP 2.2 Type 1</td><td>Passed</td><td>Rejected by driver</td></tr>
+                            <tr><td>EDID read time</td><td>14.7 ms</td><td>14.8 ms</td></tr>
+                            <tr><td>Errors over 2 min</td><td>0</td><td>0; all lanes locked (SCDC 0x40 = 0x5E)</td></tr>
+                            </tbody>
+                            </table>
+                            <figure><img src="../media/dma-fuser/dc240hz4d.webp" width="356" height="251" loading="lazy" alt="Dichen Gen 4 DC240HZ4D"><figcaption>Dichen Gen 4 · DC240HZ4D. The Fuser model in this scenario. Product photo: Dichen Store.</figcaption></figure>
+                        </div>
+
+                        <div class="prose" id="lab-demo" data-guide="lab">
+                            <h2 id="lab-title"><span data-lang="zh">演示模型</span><span data-lang="en">Demo model</span></h2>
+                        </div>
+                        <section class="lab-embed" aria-labelledby="lab-title" data-path="direct">
+                            <div class="lab-controls">
+                                <button data-mode="direct" aria-pressed="true"><span data-lang="zh">直连</span><span data-lang="en">Direct</span></button>
+                                <button data-mode="fuser" aria-pressed="false"><span data-lang="zh">接入融合器</span><span data-lang="en">Fuser</span></button>
+                                <span class="lab-clock" aria-hidden="true"></span>
+                                <button id="btn-play-all"></button>
+                            </div>
+                            <div class="lab-message" aria-live="polite"></div>
+                            <div class="lab-arena" aria-hidden="true">
+                                <div class="lab-node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="12" cy="14" r="3"/></svg><span data-lang="zh">主机</span><span data-lang="en">PC</span></div>
+                                <div class="lab-wire"><div class="lab-route"></div></div>
+                                <div class="lab-node lab-box">
+                                    <svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="28" height="14" rx="3"/><path d="M6 12h5m3 0h5m4 0h3"/></svg>
+                                    <span data-lang="zh">融合器</span><span data-lang="en">Fuser</span>
+                                </div>
+                                <div class="lab-node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span data-lang="zh">显示器</span><span data-lang="en">Display</span></div>
+                            </div>
+                            <div class="lab-steps">
+                                <button aria-pressed="true">EDID</button>
+                                <button aria-pressed="false">DDC/CI</button>
+                                <button aria-pressed="false">HDCP</button>
+                                <button aria-pressed="false">SCDC</button>
+                            </div>
+                            <p class="lab-caption" aria-live="polite"></p>
+                            <small class="lab-note" data-lang="zh">情景演示，数据为示意值。</small>
+                            <small class="lab-note" data-lang="en">Illustrative scenario with simulated data.</small>
+                        </section>
+
+                        <div class="prose" data-lang="zh" lang="zh">
+                            <h2 data-guide="vectors">四个最有价值的检测向量</h2>
+                            <h3>1. EDID：身份没变，能力被改写</h3>
+                            <p>EDID 是显示器递给主机的“能力名片”，共 3 个 128 字节块。两轮对照里，厂商 <code>AUR</code>、产品 ID <code>0x2801</code>、名称 <code>X28</code>、序列号、分辨率、刷新率、HDR、FreeSync 和音频块都一致；变化集中在能力描述：</p>
+                            <ul>
+                            <li>基础块 <code>0x14</code>：<code>0x80 → 0xA0</code>，写入 EDID 1.3 的保留位；</li>
+                            <li>基础块 <code>0x18</code>：<code>0xEE → 0x03</code>，特性位变成“单色显示、无待机/挂起/关闭、无 sRGB”；</li>
+                            <li>CTA 块 <code>0x2B</code>：FRL 最大速率 <code>0x33 → 0x53</code>，即 24 Gbps → 40 Gbps；</li>
+                            <li>CTA 块 <code>0x2F–0x31</code>：DSC 声明 <code>C3 35 0C → 00 00 00</code>；</li>
+                            <li>两个 <code>0x7F</code> 校验和随内容变化。8 个差异字节里有 2 个只是校验和，真正改动的数据字节是 6 个。</li>
+                            </ul>
+                            <p>为什么融合器要改 EDID？因为它要冒充显示器，还要按自己的能力决定链路速率、是否支持 DSC、能不能跑高刷新率。改得再像，仍然会出现“型号是 X28，但 X28 原厂支持 DSC、原厂最大 24 Gbps；经过盒子却变成 40 Gbps 且不支持 DSC”这种能力自相矛盾。真实采集卡也会改变 EDID（例如 Elgato 的 Merged EDID），所以这个向量要和下面的向量组合看。</p>
+
+                            <h3>2. DDC/I²C 拓扑：控制通道大面积消失</h3>
+                            <p>直连时，X28 的 I²C 总线上有 8 个应答地址：<code>0x30</code>（EDID 段指针）、<code>0x50</code>（EDID）、<code>0x54</code>（SCDC）、<code>0x37</code>（DDC/CI）、<code>0x3A</code>（HDCP 接收端）、<code>0x4A / 0x4B</code>（疑似 Realtek 缩放芯片服务口）、<code>0x51</code>（第二份 EDID）。</p>
+                            <p>串入盒子后只剩 <code>0x30 / 0x50 / 0x54</code> 三个。直连时，DDC/CI 能读出控制器类型 <code>0x09</code>（Realtek）、固件级别 1、MCCS 2.2、37 个 VCP 应答；经盒子则完全无响应。</p>
+                            <p>这比“名字变了”更难伪装：融合器只需要 EDID 和 SCDC 就能让画面跑起来，但让它完整转发 DDC/CI、Realtek 缩放芯片的私有服务口、第二份 EDID 和 HDCP 接收端，会暴露内部架构、增加固件复杂度、还可能影响自己的控制逻辑。于是很多盒子选择只做“够用的最小集合”。这正是 AC 可以抓的拓扑指纹。</p>
+
+                            <h3>3. HDCP：请求被接受，保护却从未生效</h3>
+                            <p>直连时，HDCP 接收端返回合法 Bksv（20 个单比特，one-bit）、Bcaps <code>0x81</code>（非中继、HDMI）、Bstatus <code>0x0000</code>、HDCP2Version <code>0x04</code>；普通 HDCP 在 1.5 秒内完成，HDCP 2.2 Type 1 也通过。</p>
+                            <p>经盒子后，<code>0x3A</code> 不存在；普通请求虽然被接受，但测试期间始终没有进入保护状态，Type 1 直接被驱动拒绝。对一台消费级显示器来说，“有 EDID、有画面、却完全没有 HDCP”本身就是异常。融合器不做 HDCP，或者只做到能应付普通请求，都会在这里留下空白。</p>
+
+                            <h3>4. SCDC 与链路速率：主机这段被“换了跑道”</h3>
+                            <p>比较 SCDC 的 256 个寄存器，只有两个明显不同：</p>
+                            <ul>
+                            <li><code>0x10</code>：更新标志 <code>0x53 → 0x01</code>；</li>
+                            <li><code>0x31</code>：当前链路速率 <code>0x33 → 0x35</code>，对应 24 Gbps → 40 Gbps。</li>
+                            </ul>
+                            <p>EDID 里的 FRL 最大值回答“对端声称能接多快”，SCDC 的 <code>0x31</code> 回答“这段链路实际跑多快”。两轮都各自对得上，但两轮之间从 24 变成 40。对反作弊来说，这是一个能力协商层面的异常：显卡到盒子的这一段被重新协商了，盒子到面板的第二段无法由主机直接看到。</p>
+                            <p>算一下带宽更直观：4K、144 Hz、RGB 每通道 8 bit 的未压缩画面，一个像素 24 bit，只算有效像素就需要</p>
+                            <p><strong>3840 × 2160 × 144 × 24 ≈ 28.67 Gbit/s</strong></p>
+                            <p>已经超过 24 Gbps，还没算链路编码开销。这说明要在 24 Gbps 这段跑 4K144，必须依赖 DSC、色度抽样或不同模式；而串接后主机看到“40 Gbps + 无 DSC”，恰好说明盒子改写了能力协商，让显卡按盒子想要的方式发信号。</p>
+
+                            <div class="fd-calc" data-fd-calc data-note-high="超过 40 Gbps：连 FRL 40G 也放不下未压缩画面，必须使用 DSC 或降低格式。" data-note-mid="超过 24 Gbps：24G 链路放不下未压缩有效画面，必须靠 DSC 或降低格式。" data-note-low="低于 24 Gbps：24G 链路可承载未压缩有效画面（未计链路编码开销）。">
+    <div class="fd-card-title">带宽试算</div>
+    <div class="fd-calc-grid">
+        <label class="fd-field">分辨率
+            <select class="fd-select" data-fd-res><option value="1920x1080">1920 × 1080</option><option value="2560x1440">2560 × 1440</option><option value="3840x2160" selected>3840 × 2160</option></select>
+        </label>
+        <label class="fd-field">刷新率
+            <select class="fd-select" data-fd-hz><option value="60">60 Hz</option><option value="120">120 Hz</option><option value="144" selected>144 Hz</option><option value="240">240 Hz</option></select>
+        </label>
+        <label class="fd-field">每通道位深
+            <select class="fd-select" data-fd-bpc><option value="8" selected>8 bit</option><option value="10">10 bit</option><option value="12">12 bit</option></select>
+        </label>
+        <label class="fd-field">色度采样
+            <select class="fd-select" data-fd-chroma><option value="3" selected>RGB 4:4:4</option><option value="2">YCbCr 4:2:2</option><option value="1.5">YCbCr 4:2:0</option></select>
+        </label>
+    </div>
+    <div class="fd-result" aria-live="polite">未压缩有效画面：<b data-fd-rate>28.67</b> Gbit/s</div>
+    <div class="fd-bars">
+        <div class="fd-bar-row"><span>当前配置</span><div class="fd-bar"><i data-fd-bar style="width:59.7%"></i></div><span data-fd-rate-short>28.67G</span></div>
+        <div class="fd-bar-row"><span>FRL 24G</span><div class="fd-bar is-limit"><i style="width:50%"></i></div><span>24 Gbps</span></div>
+        <div class="fd-bar-row"><span>FRL 40G</span><div class="fd-bar is-limit"><i style="width:83.33%"></i></div><span>40 Gbps</span></div>
+    </div>
+    <p class="fd-note" data-fd-note>超过 24 Gbps：24G 链路放不下未压缩有效画面，必须靠 DSC 或降低格式。</p>
+</div>
+                            <h2 data-guide="risk">为什么这会让封禁风险变高？</h2>
+                            <p>把 ACE、EAC、VGK 放在一起看，它们的判定链大致都是：<strong>本地采集 → 特征/异常 → 上报云端或交给发行商 → 风险分或人工复核 → 处置</strong>。公开资料没有给出统一公式，所以不能说“出现一次融合器特征就必封”，但融合器特征会改变这条链上的输入：</p>
+                            <ul>
+                            <li><strong>VGK：</strong>内核驱动 + TPM/Secure Boot + 驱动证明，封禁可以绑定 TPM 身份。它擅长发现“启动链或驱动状态被改动”。融合器本身不一定改内核，但它的存在会让显示设备/驱动状态与正常机器不同；如果同一台机器还有 DMA 卡、异常驱动或内存访问，VGK 的多项信号会叠加。</li>
+                            <li><strong>EAC：</strong>内核级访问、硬件标识收集、发行商决定封禁。EAC 可以把融合器相关的显示/硬件异常作为上报项，交给游戏厂商的风控策略；单点可能只是标记，结合硬件封禁和重复行为就能升级。</li>
+                            <li><strong>ACE：</strong>ACE-BASE.sys 内核驱动 + SGuard64 用户态 + 云端异常行为检测。ACE 的结构最适合做“本地硬件指纹 + 云端行为 + 历史记录”的组合，单条显示异常可能进入云端画像，和战绩、举报、设备变化一起评估。</li>
+                            </ul>
+                            <p>需要强调一点：<strong>“融合器被检测到”与“玩家因 DMA 作弊被封”是两次判断，但前者会让后者更容易发生。</strong>反作弊不会因为一个孤立的 EDID 差异就封号，尤其普通采集卡也会造成差异；它更可能把融合器当作降低可信分、提高复核优先级、触发设备画像更新的依据。真正落到封禁时，通常还有行为、内存、驱动或硬件层面的其他证据。</p>
+                            <blockquote><p>换句话说：融合器不是“直接致死”的检测项，而是让一台机器从“普通玩家”滑向“重点观察对象”的加速器。</p></blockquote>
+
+                            <div class="fd-risk" data-fd-risk data-level0="基线" data-level1="单点" data-level2="复核" data-level3="高风险" data-msg0="还没有异常项。这是普通直连显示器的基线状态。" data-msg1="只命中 1 项：采集卡、扩展坞或 KVM 都可能做到，单点不足以判定融合器。" data-msg2="命中 2 项：异常开始重叠，值得进入设备画像或复核队列。" data-msg3="命中 3 项及以上：多条独立链路同时异常，复核优先级和风险分会明显上升；若同时命中 DMA 或行为项，更接近封禁判定。">
+    <div class="fd-card-title">风险分层</div>
+    <div class="fd-risk-actions" role="group" aria-label="快捷场景">
+        <button type="button" class="fd-btn" data-fd-preset="fuser">模拟接入帝辰四代</button>
+        <button type="button" class="fd-btn" data-fd-preset="capture">只接采集卡</button>
+        <button type="button" class="fd-btn" data-fd-preset="reset">清空</button>
+    </div>
+    <div class="fd-risk-grid">
+        <label class="fd-check"><input type="checkbox" value="edid">EDID 能力被改写</label>
+        <label class="fd-check"><input type="checkbox" value="ddc">DDC/CI 无响应</label>
+        <label class="fd-check"><input type="checkbox" value="hdcp">HDCP 未生效 / Type 1 被拒</label>
+        <label class="fd-check"><input type="checkbox" value="scdc">SCDC 链路速率异常</label>
+        <label class="fd-check"><input type="checkbox" value="dma">PCIe 出现 DMA 卡</label>
+        <label class="fd-check"><input type="checkbox" value="behavior">对局行为异常 / 多次举报</label>
+    </div>
+    <div class="fd-risk-level"><span class="fd-risk-pill" data-fd-risk-level>基线</span><p class="fd-risk-msg" data-fd-risk-msg aria-live="polite">还没有异常项。这是普通直连显示器的基线状态。</p></div>
+</div>
+<h2 data-guide="compare">把常见设备和融合器放在同一张表里</h2>
+                            <p>只看一个 EDID 差异，采集卡和 KVM 也能解释。真正拉开差距的是异常簇：普通设备通常只碰到其中一两个观察项，融合器往往同时踩中能力、控制、保护和链路四条线。</p>
+                            <div class="table-scroll"><table class="compare">
+                                <caption>典型行为对照（情景数据：极光 X28 + 帝辰四代）</caption>
+                                <thead><tr><th scope="col">观察项</th><th scope="col">直连 X28</th><th scope="col">Elgato HD60 X 类采集卡</th><th scope="col">扩展坞 / KVM 类</th><th scope="col">帝辰四代</th></tr></thead>
+                                <tbody>
+                                <tr><td>EDID 身份</td><td>X28 / 原厂序列号</td><td>Merged / Display / Internal 三种模式（合并 / 显示器 / 内置），可合并采集卡能力</td><td>多为透传或 EDID 模拟，视型号而定</td><td>复制 X28 名称与序列号</td></tr>
+                                <tr><td>EDID 能力</td><td>384 字节，原厂</td><td>Merged 模式下会与显示器能力取交集</td><td>透传或固定 EDID；部分 KVM 会改写</td><td>6 个数据字节被改：FRL 24→40、DSC 消失、特性位变 0x03</td></tr>
+                                <tr><td>DDC/CI</td><td>可读 Realtek / MCCS 2.2 / 37 个 VCP</td><td>公开资料未承诺透传 DDC/CI，不能假定亮度等控制可用</td><td>EDID 模拟常与 DDC/CI 共用通道；不少 KVM 不转发</td><td>完全无响应</td></tr>
+                                <tr><td>HDCP</td><td>1.5 秒内通过，Type 1 通过</td><td>输入为非加密 HDMI；不支持采集 HDCP 保护内容</td><td>HDMI 2.x KVM 常标称 HDCP 2.2 透传，入门款可能不支持</td><td>请求被接受但未启用，Type 1 被驱动拒绝</td></tr>
+                                <tr><td>I²C 拓扑</td><td>8 个地址应答</td><td>以 EDID / 采集链路为主，完整透传矩阵未公开</td><td>依型号提供 EDID 服务，常不保证完整 DDC/CI</td><td>仅 3 个：0x30 / 0x50 / 0x54</td></tr>
+                                <tr><td>链路行为</td><td>FRL 24 Gbps，主机侧 24 Gbps</td><td>受采集 / 环出能力限制（HD60 X 环出最高 4K60 / 1440p120 / 1080p240）</td><td>受 HDMI 版本与芯片能力限制</td><td>FRL 40 Gbps，SCDC 0x31 = 0x35</td></tr>
+                                <tr><td>异常簇计数（按本表观察项）</td><td>0</td><td>约 1 项（EDID 能力合并）</td><td>约 1–2 项（EDID 改写 + DDC/CI 不保证）</td><td>4 项同时出现</td></tr>
+                                </tbody>
+                            </table></div>
+                            <p>这张表最值得看的是最后一行。采集卡只需要“被主机当成一个显示器”来拿到画面，所以它通常只在 EDID 上留下一个解释得通的差异；KVM 为了让切换不断信号，常用 EDID 模拟，DDC/CI 好不好用则看厂商有没有做透传。融合器的特殊之处在于它既要冒充显示器，又要处理两路视频和高刷新率链路，还要避免完整转发控制通道：<strong>于是 EDID 能力被改、DDC/CI 消失、HDCP 留空、SCDC 速率变化会在同一台机器上一起出现。</strong></p>
+                            <p>这就是为什么反作弊不需要从“有没有叠加画面”开始查。只要设备枚举、显示配置和内核显示栈的数据对得上，融合器留下的不是孤立坏值，而是一组方向一致的异常。ACE、EAC、VGK 这种内核级客户端具备采集这些数据的条件，剩下的只是把特征送进风险模型。</p>
+                            <hr>
+                            <p>数据口径：典型配置情景数据，用于说明检测逻辑，不代表量产机测量；设备情景：RTX 4080 HDMI → 极光 X28 + 帝辰四代 DC240HZ4D。产品图：Dichen Store。</p>
+
+                            <p>参考：<a href="https://www.riotgames.com/en/news/vanguard-on-demand">Riot · Vanguard On-Demand</a> · <a href="https://www.riotgames.com/en/news/vanguard-security-update-motherboard">Riot · Pre-Boot DMA / IOMMU</a> · <a href="https://playvalorant.com/en-us/news/game-updates/vanguard-x-valorant/">Vanguard × VALORANT</a> · <a href="https://www.epicgames.com/help/c-32735058/c-37477814/a26732376">Epic · EAC kernel access</a> · <a href="https://forums.unrealengine.com/t/knowledge-base-does-anti-cheat-support-hardware-bans/2857907">Epic · EAC hardware bans</a> · <a href="https://www.anticheatexpert.com/">Tencent ACE</a> · <a href="https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-querydisplayconfig">Microsoft · QueryDisplayConfig</a> · <a href="https://learn.microsoft.com/en-us/windows/win32/monitor/monitor-configuration">Microsoft · Monitor Configuration</a> · <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/display/monitor-class-function-driver">Microsoft · Monitor.sys / EDID</a> · <a href="https://www.elgato.com/us/en/explorer/products/capture/what-is-edid-and-why-does-it-matter-for-capture-cards/">Elgato · Merged EDID</a> · <a href="https://help.elgato.com/hc/en-us/articles/5293216945805-Elgato-Game-Capture-HD60-X-Technical-Specifications">Elgato · HD60 X specs</a> · <a href="https://help.elgato.com/hc/en-us/articles/49493870684945-Elgato-Studio-Software-EDID-Settings">Elgato · EDID settings</a> · <a href="https://assets.aten.com/product/spec_sheet/cs1822_cs1824_kvm_switch_ds_en.pdf">ATEN · KVM datasheet</a> · <a href="https://dichen.store/products/dichen-4-gen-fuser-dc240hz4d">Dichen · Gen 4 DC240HZ4D</a></p>
+                        </div>
+                        <div class="prose" data-lang="en" lang="en">
+                            <h2 data-guide="vectors">Four detection vectors that matter</h2>
+                            <h3>1. EDID: identity intact, capabilities rewritten</h3>
+                            <p>EDID is the monitor’s capability card: three 128-byte blocks. Across the runs, vendor <code>AUR</code>, product ID <code>0x2801</code>, name <code>X28</code>, serial, resolutions, refresh rates, HDR, FreeSync and audio blocks matched. The differences were in capabilities:</p>
+                            <ul>
+                            <li>Base block <code>0x14</code>: <code>0x80 → 0xA0</code>, setting a reserved bit for EDID 1.3;</li>
+                            <li>Base block <code>0x18</code>: <code>0xEE → 0x03</code>: monochrome display, no standby/suspend/off, no sRGB;</li>
+                            <li>CTA block <code>0x2B</code>: FRL max <code>0x33 → 0x53</code>, 24 Gbps → 40 Gbps;</li>
+                            <li>CTA block <code>0x2F–0x31</code>: DSC <code>C3 35 0C → 00 00 00</code>;</li>
+                            <li>Two <code>0x7F</code> checksums changed with the data. Of the 8 differing bytes, 6 are actual data.</li>
+                            </ul>
+                            <p>Why rewrite EDID? The box has to impersonate the monitor while steering link rate, DSC and high refresh to what it can handle. Even a clever copy becomes self-contradictory: an X28 that officially supports DSC and advertises 24 Gbps suddenly claims 40 Gbps and no DSC. Capture cards can change EDID too (Elgato’s Merged EDID), so read this alongside the other vectors.</p>
+
+                            <h3>2. DDC/I²C topology: the control channel goes quiet</h3>
+                            <p>Directly connected, eight I²C addresses answered: <code>0x30</code> (EDID segment), <code>0x50</code> (EDID), <code>0x54</code> (SCDC), <code>0x37</code> (DDC/CI), <code>0x3A</code> (HDCP receiver), <code>0x4A / 0x4B</code> (likely the Realtek scaler’s service port), and <code>0x51</code> (second EDID).</p>
+                            <p>Through the box only <code>0x30 / 0x50 / 0x54</code> remained. Directly, DDC/CI reported controller <code>0x09</code> (Realtek), firmware level 1, MCCS 2.2 and 37 of 256 VCP codes. Through the box it didn’t answer at all.</p>
+                            <p>This is harder to fake than a name. The box only needs EDID and SCDC to get a picture up. Forwarding DDC/CI, the scaler’s private service port, the second EDID and the HDCP receiver exposes its internals, adds firmware work and can interfere with its own control logic. So many boxes implement the smallest set that works. That’s a topology fingerprint anti-cheat can use.</p>
+
+                            <h3>3. HDCP: accepted request, protection never turns on</h3>
+                            <p>Directly connected, the HDCP receiver returned a valid Bksv (20 one-bits), Bcaps <code>0x81</code> (not a repeater, HDMI), Bstatus <code>0x0000</code> and HDCP2Version <code>0x04</code>. Standard HDCP finished within 1.5 seconds; HDCP 2.2 Type 1 also passed.</p>
+                            <p>Through the box, <code>0x3A</code> was gone. The standard request was accepted but protection stayed off during the test; Type 1 was rejected by the driver. A consumer monitor that presents EDID and a picture but has no HDCP at all is abnormal. A box that skips HDCP or only handles basic requests leaves a hole here.</p>
+
+                            <h3>4. SCDC and link rate: the PC side switched lanes</h3>
+                            <p>Comparing all 256 SCDC registers, two stood out:</p>
+                            <ul>
+                            <li><code>0x10</code>: update flags <code>0x53 → 0x01</code>;</li>
+                            <li><code>0x31</code>: current link rate <code>0x33 → 0x35</code>, 24 Gbps → 40 Gbps.</li>
+                            </ul>
+                            <p>EDID’s FRL ceiling says “what the far end claims it can take.” SCDC <code>0x31</code> says “what this link is actually running.” Each run was internally consistent; the difference was between the runs. For anti-cheat, that’s a negotiation anomaly: the GPU-to-box leg was renegotiated, while the box-to-panel leg isn’t visible to the PC.</p>
+                            <p>The bandwidth math makes it concrete. Uncompressed 4K at 144 Hz, RGB 8 bits per channel, 24 bits per pixel, active pixels only:</p>
+                            <p><strong>3840 × 2160 × 144 × 24 ≈ 28.67 Gbit/s</strong></p>
+                            <p>That already exceeds 24 Gbps before link coding overhead. To fit 4K144 on a 24 Gbps link you need DSC, chroma subsampling or another mode. After the box, the PC sees “40 Gbps + no DSC”, which fits the picture: the box rewrote the capability negotiation so the GPU would send what the box wants.</p>
+
+                            <div class="fd-calc" data-fd-calc data-note-high="Above 40 Gbps: even FRL 40G can’t carry this uncompressed picture. DSC or a lower format is required." data-note-mid="Above 24 Gbps: a 24G link can’t carry this uncompressed active picture. DSC or a lower format is required." data-note-low="Below 24 Gbps: a 24G link can carry this uncompressed active picture (link coding overhead not included).">
+    <div class="fd-card-title">Bandwidth calculator</div>
+    <div class="fd-calc-grid">
+        <label class="fd-field">Resolution
+            <select class="fd-select" data-fd-res><option value="1920x1080">1920 × 1080</option><option value="2560x1440">2560 × 1440</option><option value="3840x2160" selected>3840 × 2160</option></select>
+        </label>
+        <label class="fd-field">Refresh rate
+            <select class="fd-select" data-fd-hz><option value="60">60 Hz</option><option value="120">120 Hz</option><option value="144" selected>144 Hz</option><option value="240">240 Hz</option></select>
+        </label>
+        <label class="fd-field">Bits per channel
+            <select class="fd-select" data-fd-bpc><option value="8" selected>8 bit</option><option value="10">10 bit</option><option value="12">12 bit</option></select>
+        </label>
+        <label class="fd-field">Chroma
+            <select class="fd-select" data-fd-chroma><option value="3" selected>RGB 4:4:4</option><option value="2">YCbCr 4:2:2</option><option value="1.5">YCbCr 4:2:0</option></select>
+        </label>
+    </div>
+    <div class="fd-result" aria-live="polite">Uncompressed active picture: <b data-fd-rate>28.67</b> Gbit/s</div>
+    <div class="fd-bars">
+        <div class="fd-bar-row"><span>Current mode</span><div class="fd-bar"><i data-fd-bar style="width:59.7%"></i></div><span data-fd-rate-short>28.67G</span></div>
+        <div class="fd-bar-row"><span>FRL 24G</span><div class="fd-bar is-limit"><i style="width:50%"></i></div><span>24 Gbps</span></div>
+        <div class="fd-bar-row"><span>FRL 40G</span><div class="fd-bar is-limit"><i style="width:83.33%"></i></div><span>40 Gbps</span></div>
+    </div>
+    <p class="fd-note" data-fd-note>Above 24 Gbps: a 24G link can’t carry this uncompressed active picture. DSC or a lower format is required.</p>
+</div>
+                            <h2 data-guide="risk">Why does this raise ban risk?</h2>
+                            <p>ACE, EAC and VGK share a rough pipeline: <strong>local telemetry → features/anomalies → cloud or publisher → risk score or review → action</strong>. Public documentation doesn’t give one formula, so a single Fuser signal isn’t an automatic ban. But Fuser signals change the inputs to that pipeline:</p>
+                            <ul>
+                            <li><strong>VGK:</strong> kernel driver + TPM/Secure Boot + driver attestation, with hardware bans bound to TPM identity. It is built to notice a changed boot chain or driver state. A Fuser doesn’t have to touch the kernel, but it can make the display device/driver state look unlike a normal machine; combined with a DMA card, odd drivers or memory activity, VGK’s signals stack.</li>
+                            <li><strong>EAC:</strong> kernel-level access, hardware identifiers, publisher control. Fuser-related display/hardware anomalies can be reported into the publisher’s risk policy. One marker may only be stored; with hardware bans and repeat behavior it can escalate.</li>
+                            <li><strong>ACE:</strong> ACE-BASE.sys kernel driver + SGuard64 user-mode + cloud behavioral detection. This structure is well suited to “local hardware fingerprint + cloud behavior + history”: a display anomaly can enter the profile alongside match stats, reports and device changes.</li>
+                            </ul>
+                            <p>Put sharply: <strong>“a Fuser was detected” and “a player gets banned for DMA cheating” are two decisions, but the first makes the second easier.</strong> No sensible anti-cheat bans on one EDID mismatch, especially since capture cards cause mismatches too. It is more likely to lower a trust score, raise review priority or update a device profile. Actual bans usually need behavior, memory, driver or other hardware evidence too.</p>
+                            <blockquote><p>A Fuser isn’t an instant-death detection. It’s an accelerator that moves a machine from “ordinary player” toward “watch this account.”</p></blockquote>
+
+                            <div class="fd-risk" data-fd-risk data-level0="Baseline" data-level1="Single signal" data-level2="Review" data-level3="High risk" data-msg0="No anomalies selected. This is the ordinary direct-monitor baseline." data-msg1="One signal only: a capture card, dock or KVM can do this. One point doesn’t identify a Fuser." data-msg2="Two signals: anomalies are starting to overlap. Worth adding to a device profile or review queue." data-msg3="Three or more: several independent paths are abnormal at once, raising review priority and risk score; with DMA or behavior signals, it is closer to a ban decision.">
+    <div class="fd-card-title">Risk tiers</div>
+    <div class="fd-risk-actions" role="group" aria-label="Quick scenarios">
+        <button type="button" class="fd-btn" data-fd-preset="fuser">Simulate Dichen Gen 4</button>
+        <button type="button" class="fd-btn" data-fd-preset="capture">Capture card only</button>
+        <button type="button" class="fd-btn" data-fd-preset="reset">Clear</button>
+    </div>
+    <div class="fd-risk-grid">
+        <label class="fd-check"><input type="checkbox" value="edid">EDID capabilities rewritten</label>
+        <label class="fd-check"><input type="checkbox" value="ddc">DDC/CI no response</label>
+        <label class="fd-check"><input type="checkbox" value="hdcp">HDCP not active / Type 1 rejected</label>
+        <label class="fd-check"><input type="checkbox" value="scdc">SCDC link-rate anomaly</label>
+        <label class="fd-check"><input type="checkbox" value="dma">DMA card appears on PCIe</label>
+        <label class="fd-check"><input type="checkbox" value="behavior">Match behavior anomaly / repeated reports</label>
+    </div>
+    <div class="fd-risk-level"><span class="fd-risk-pill" data-fd-risk-level>Baseline</span><p class="fd-risk-msg" data-fd-risk-msg aria-live="polite">No anomalies selected. This is the ordinary direct-monitor baseline.</p></div>
+</div>
+<h2 data-guide="compare">Common devices vs. a Fuser in one table</h2>
+                            <p>An EDID mismatch alone can be explained by a capture card or a KVM. The gap is the anomaly cluster: ordinary devices hit one or two observation points; a Fuser hits capability, control, protection and link behavior at the same time.</p>
+                            <div class="table-scroll"><table class="compare">
+                                <caption>Typical behavior comparison (scenario data: Aurora X28 + Dichen Gen 4)</caption>
+                                <thead><tr><th scope="col">Observation</th><th scope="col">Direct X28</th><th scope="col">Elgato HD60 X-class capture card</th><th scope="col">Dock / KVM-class device</th><th scope="col">Dichen Gen 4</th></tr></thead>
+                                <tbody>
+                                <tr><td>EDID identity</td><td>X28 / original serial</td><td>Merged / Display / Internal modes; can combine capture-card capabilities</td><td>Usually pass-through or EDID emulation, depending on model</td><td>Copies X28 name and serial</td></tr>
+                                <tr><td>EDID capabilities</td><td>384 bytes, original</td><td>Merged mode intersects display and capture capabilities</td><td>Pass-through or fixed EDID; some KVMs rewrite it</td><td>6 data bytes changed: FRL 24→40, DSC gone, feature bits 0x03</td></tr>
+                                <tr><td>DDC/CI</td><td>Realtek / MCCS 2.2 / 37 VCPs readable</td><td>Public docs don’t promise DDC/CI pass-through; don’t assume brightness control works</td><td>EDID emulation shares the DDC channel; many KVMs don’t forward DDC/CI</td><td>No response</td></tr>
+                                <tr><td>HDCP</td><td>Passed within 1.5 s; Type 1 passed</td><td>Unencrypted HDMI input; cannot capture HDCP-protected content</td><td>HDMI 2.x KVMs often advertise HDCP 2.2 pass-through; budget models may not</td><td>Request accepted but never active; Type 1 rejected by driver</td></tr>
+                                <tr><td>I²C topology</td><td>8 responding addresses</td><td>Mostly EDID / capture path; full forwarding matrix not public</td><td>Provides EDID service depending on model; full DDC/CI not guaranteed</td><td>Only 3: 0x30 / 0x50 / 0x54</td></tr>
+                                <tr><td>Link behavior</td><td>FRL 24 Gbps; host rate 24 Gbps</td><td>Limited by capture / passthrough (HD60 X: up to 4K60 / 1440p120 / 1080p240)</td><td>Limited by HDMI version and chipset</td><td>FRL 40 Gbps; SCDC 0x31 = 0x35</td></tr>
+                                <tr><td>Anomaly count (per this table)</td><td>0</td><td>About 1 (merged EDID capability)</td><td>About 1–2 (EDID rewrite + DDC/CI not guaranteed)</td><td>4 at once</td></tr>
+                                </tbody>
+                            </table></div>
+                            <p>The last row is the point. A capture card only needs the PC to treat it as a display so it can grab a picture; it usually leaves one explainable EDID difference. A KVM often emulates EDID so switching doesn’t drop the signal; whether DDC/CI passes through depends on the vendor. A Fuser has to impersonate the monitor, handle two video feeds and high-refresh link rates, and avoid fully forwarding the control channel. <strong>So rewritten EDID capabilities, dead DDC/CI, missing HDCP and changed SCDC rate show up together on the same machine.</strong></p>
+                            <p>That’s why anti-cheat doesn’t have to start from “is there an overlay on screen?”. Once device enumeration, display configuration and kernel display-stack data line up, a Fuser leaves not one bad value but a cluster pointing the same way. ACE, EAC and VGK have the kernel-level access to collect that data; the remaining step is feeding the features into a risk model.</p>
+                            <hr>
+                            <p>Data framing: illustrative scenario data for explaining detection logic, not production-hardware measurements. Setup: RTX 4080 HDMI → Aurora X28 + Dichen Gen 4 DC240HZ4D. Product photos: Dichen Store.</p>
+
+                            <p>Sources: <a href="https://www.riotgames.com/en/news/vanguard-on-demand">Riot · Vanguard On-Demand</a> · <a href="https://www.riotgames.com/en/news/vanguard-security-update-motherboard">Riot · Pre-Boot DMA / IOMMU</a> · <a href="https://playvalorant.com/en-us/news/game-updates/vanguard-x-valorant/">Vanguard × VALORANT</a> · <a href="https://www.epicgames.com/help/c-32735058/c-37477814/a26732376">Epic · EAC kernel access</a> · <a href="https://forums.unrealengine.com/t/knowledge-base-does-anti-cheat-support-hardware-bans/2857907">Epic · EAC hardware bans</a> · <a href="https://www.anticheatexpert.com/">Tencent ACE</a> · <a href="https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-querydisplayconfig">Microsoft · QueryDisplayConfig</a> · <a href="https://learn.microsoft.com/en-us/windows/win32/monitor/monitor-configuration">Microsoft · Monitor Configuration</a> · <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/display/monitor-class-function-driver">Microsoft · Monitor.sys / EDID</a> · <a href="https://www.elgato.com/us/en/explorer/products/capture/what-is-edid-and-why-does-it-matter-for-capture-cards/">Elgato · Merged EDID</a> · <a href="https://help.elgato.com/hc/en-us/articles/5293216945805-Elgato-Game-Capture-HD60-X-Technical-Specifications">Elgato · HD60 X specs</a> · <a href="https://help.elgato.com/hc/en-us/articles/49493870684945-Elgato-Studio-Software-EDID-Settings">Elgato · EDID settings</a> · <a href="https://assets.aten.com/product/spec_sheet/cs1822_cs1824_kvm_switch_ds_en.pdf">ATEN · KVM datasheet</a> · <a href="https://dichen.store/products/dichen-4-gen-fuser-dc240hz4d">Dichen · Gen 4 DC240HZ4D</a></p>
+                        </div>
+                    </article>
+                </div>
+
+                <aside class="post-end">
+                    <div class="post-end-text">
+                        <p class="post-end-title" data-i18n="post.end">Thanks for reading</p>
+                        <p class="post-end-hint" data-i18n="post.endHint">Want to see more? Join our Discord community.</p>
+                    </div>
+                    <div class="actions">
+                        <a class="btn btn-ghost btn-sm" href="../" data-i18n="post.back">Back to all posts</a>
+                        <a class="btn btn-primary btn-sm" href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener" data-i18n="nav.discord">Join Discord</a>
+                    </div>
+                </aside>
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <div class="inner">
+                <span data-i18n="footer.rights">© 2026 Particle. All rights reserved.</span>
+                <div class="footer-links">
+                    <a href="../../" data-i18n="footer.home">Home</a>
+                    <a href="../">Blog</a>
+                    <a href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener">Discord</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+    (function () {
+        var heads = {
+            zh: {
+                title: '融合器会是反作弊的检测向量吗？ · Particle 博客',
+                desc: 'ACE、EAC、VGK 都有内核级可见性；融合器为了冒充显示器必须改写 EDID、屏蔽 DDC/CI 与 HDCP，这些都会留下可观测的检测向量。'
+            },
+            en: {
+                title: 'Can a Fuser Be an Anti-Cheat Detection Vector? · Particle Blog',
+                desc: 'ACE, EAC and VGK have kernel-level visibility. A Fuser must rewrite EDID and drop DDC/CI and HDCP to impersonate a monitor, leaving observable detection vectors.'
+            }
+        };
+        function syncHead(lang) {
+            var h = heads[lang] || heads.en;
+            document.title = h.title;
+            var m = document.querySelector('meta[name="description"]');
+            if (m) m.setAttribute('content', h.desc);
+            var ot = document.querySelector('meta[property="og:title"]');
+            if (ot) ot.setAttribute('content', h.title.replace(' · Particle 博客', '').replace(' · Particle Blog', ''));
+            var od = document.querySelector('meta[property="og:description"]');
+            if (od) od.setAttribute('content', h.desc);
+        }
+        var langSelect = document.getElementById('language');
+        if (langSelect) {
+            langSelect.addEventListener('change', function () { syncHead(langSelect.value); });
+        }
+        window.addEventListener('load', function () { syncHead(document.documentElement.getAttribute('data-lang') || 'en'); });
+
+        function initTabs(root) {
+            var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-fd-tab]'));
+            var panels = Array.prototype.slice.call(root.querySelectorAll('[data-fd-panel]'));
+            function select(index, focus) {
+                tabs.forEach(function (tab, i) {
+                    var on = i === index;
+                    tab.classList.toggle('is-active', on);
+                    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                    tab.tabIndex = on ? 0 : -1;
+                    if (on && focus) tab.focus();
+                });
+                panels.forEach(function (panel, i) {
+                    panel.hidden = i !== index;
+                });
+            }
+            tabs.forEach(function (tab, i) {
+                tab.addEventListener('click', function () { select(i, false); });
+                tab.addEventListener('keydown', function (e) {
+                    var next = null;
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % tabs.length;
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + tabs.length) % tabs.length;
+                    if (e.key === 'Home') next = 0;
+                    if (e.key === 'End') next = tabs.length - 1;
+                    if (next !== null) { e.preventDefault(); select(next, true); }
+                });
+            });
+        }
+
+        function initSim(root) {
+            var buttons = Array.prototype.slice.call(root.querySelectorAll('[data-fd-mode]'));
+            var metrics = Array.prototype.slice.call(root.querySelectorAll('[data-fd-metric]'));
+            var segments = Array.prototype.slice.call(root.querySelectorAll('.fd-meter i'));
+            var status = root.querySelector('[data-fd-status]');
+            function update(mode) {
+                buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-fd-mode') === mode ? 'true' : 'false'); });
+                metrics.forEach(function (m) {
+                    var value = m.getAttribute('data-' + mode);
+                    if (value !== null) m.querySelector('strong').textContent = value;
+                    m.classList.toggle('is-alert', mode === 'fuser' && m.getAttribute('data-alert') === '1');
+                });
+                var onCount = mode === 'fuser' ? segments.length : 0;
+                segments.forEach(function (seg, i) { seg.classList.toggle('on', i < onCount); });
+                if (status) status.textContent = root.getAttribute('data-' + mode + '-status') || '';
+            }
+            buttons.forEach(function (b) { b.addEventListener('click', function () { update(b.getAttribute('data-fd-mode')); }); });
+            update('direct');
+        }
+
+        function initCalc(root) {
+            var selects = Array.prototype.slice.call(root.querySelectorAll('select'));
+            var rateOut = root.querySelector('[data-fd-rate]');
+            var shortOut = root.querySelector('[data-fd-rate-short]');
+            var bar = root.querySelector('[data-fd-bar]');
+            var note = root.querySelector('[data-fd-note]');
+            function update() {
+                var dims = root.querySelector('[data-fd-res]').value.split('x').map(Number);
+                var hz = Number(root.querySelector('[data-fd-hz]').value);
+                var bpc = Number(root.querySelector('[data-fd-bpc]').value);
+                var chroma = Number(root.querySelector('[data-fd-chroma]').value);
+                var rate = dims[0] * dims[1] * hz * bpc * chroma / 1e9;
+                var text = rate.toFixed(2);
+                rateOut.textContent = text;
+                shortOut.textContent = text + 'G';
+                bar.style.width = Math.min(100, rate / 48 * 100) + '%';
+                if (note) {
+                    note.textContent = rate > 40 ? root.getAttribute('data-note-high') : (rate > 24 ? root.getAttribute('data-note-mid') : root.getAttribute('data-note-low'));
+                }
+            }
+            selects.forEach(function (s) { s.addEventListener('change', update); });
+            update();
+        }
+
+        function initRisk(root) {
+            var boxes = Array.prototype.slice.call(root.querySelectorAll('input[type="checkbox"]'));
+            var buttons = Array.prototype.slice.call(root.querySelectorAll('[data-fd-preset]'));
+            var pill = root.querySelector('[data-fd-risk-level]');
+            var msg = root.querySelector('[data-fd-risk-msg]');
+            var presets = { fuser: ['edid', 'ddc', 'hdcp', 'scdc'], capture: ['edid'], reset: [] };
+            function update() {
+                var count = boxes.filter(function (b) { return b.checked; }).length;
+                var tier = count === 0 ? 0 : (count === 1 ? 1 : (count === 2 ? 2 : 3));
+                if (pill) pill.textContent = root.getAttribute('data-level' + tier);
+                if (msg) msg.textContent = root.getAttribute('data-msg' + tier);
+            }
+            boxes.forEach(function (b) { b.addEventListener('change', update); });
+            buttons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var wanted = presets[btn.getAttribute('data-fd-preset')] || [];
+                    boxes.forEach(function (b) { b.checked = wanted.indexOf(b.value) !== -1; });
+                    update();
+                });
+            });
+            update();
+        }
+
+        function initToc(nav) {
+            var lang = nav.getAttribute('data-fd-toc');
+            var scope = document.querySelector('.prose[data-lang="' + lang + '"]');
+            if (!scope) return;
+            var links = Array.prototype.slice.call(nav.querySelectorAll('[data-toc-target]'));
+            function heading(id) {
+                if (id === 'lab') return document.getElementById('lab-demo');
+                return document.querySelector('.prose[data-lang="' + lang + '"] [data-guide="' + id + '"]');
+            }
+            function setActive(id) {
+                links.forEach(function (a) {
+                    var on = a.getAttribute('data-toc-target') === id;
+                    a.classList.toggle('is-active', on);
+                    if (on) a.setAttribute('aria-current', 'location');
+                    else a.removeAttribute('aria-current');
+                });
+            }
+            links.forEach(function (a) {
+                a.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var id = a.getAttribute('data-toc-target');
+                    var target = heading(id);
+                    if (target) {
+                        setActive(id);
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            });
+            var ticking = false;
+            function onScroll() {
+                if (ticking) return;
+                ticking = true;
+                window.requestAnimationFrame(function () {
+                    ticking = false;
+                    if (!scope.getClientRects().length) return;
+                    var activeId = links.length ? links[0].getAttribute('data-toc-target') : null;
+                    links.forEach(function (a) {
+                        var target = heading(a.getAttribute('data-toc-target'));
+                        if (target && target.getBoundingClientRect().top <= 220) activeId = a.getAttribute('data-toc-target');
+                    });
+                    if (activeId) setActive(activeId);
+                });
+            }
+            window.addEventListener('scroll', onScroll, { passive: true });
+            window.addEventListener('resize', onScroll);
+            if (scope.getClientRects().length) onScroll();
+        }
+
+        Array.prototype.forEach.call(document.querySelectorAll('[data-fd-tabs]'), initTabs);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-fd-sim]'), initSim);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-fd-calc]'), initCalc);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-fd-risk]'), initRisk);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-fd-toc]'), initToc);
+    })();
+    </script>
+
+    <script>
+    (() => {
+        const lab = document.querySelector('.lab-embed');
+        const route = lab.querySelector('.lab-route');
+        const play = lab.querySelector('#btn-play-all');
+        const steps = [...lab.querySelectorAll('.lab-steps button')];
+        const modes = lab.querySelectorAll('[data-mode]');
+        const questions = {
+            zh: ['最高带宽是多少？支持显示流压缩吗？', '主机能读到当前亮度吗？', '内容保护能成功开启吗？', '主机这一端的实际速率是多少？'],
+            en: ['What bandwidth and compression does the device advertise?', 'Can the PC read the brightness setting?', 'Can the PC enable content protection?', 'How fast is the link at the PC end?']
+        };
+        const scenes = {
+            zh: [
+                ['读取显示能力', '24 Gbps，支持 DSC', '40 Gbps，未声明 DSC',
+                 '显示器在 EDID 中声明了最高带宽和压缩能力。', '主机仍然认出 X28，但融合器给出的上限从 24 变成了 40 Gbps，DSC 标记也消失了。'],
+                ['查询当前亮度', '返回亮度值', '无响应',
+                 '主机收到了显示器的亮度读数，控制通道可用。', '主机能读到显示器名称，却等不到亮度读数。这次查询超时了。'],
+                ['请求开启内容保护', '保护已启用', '接受请求，未启用',
+                 '显示器在 1.5 秒内完成了 HDCP 认证。', '融合器接受了请求，但主机检查状态时发现内容保护仍未启用。'],
+                ['确认链路速率', '24 Gbps', '40 Gbps',
+                 '主机和显示器之间的实际速率是 24 Gbps。', '40 Gbps 只描述主机到融合器这一段，无法据此判断显示器端的速率。']
+            ],
+            en: [
+                ['Read display capabilities', '24 Gbps with DSC', '40 Gbps, no DSC flag',
+                 'The display reports its maximum bandwidth and compression support in EDID.', 'The PC still sees an X28. The Fuser reports 40 instead of 24 Gbps and omits the DSC flag.'],
+                ['Read brightness', 'Brightness returned', 'No reply',
+                 'The PC receives a brightness reading over the display control channel.', 'The PC can read the display name, but the brightness query times out.'],
+                ['Enable content protection', 'Protection on', 'Accepted, protection off',
+                 'The display completes HDCP authentication within 1.5 seconds.', 'The Fuser accepts the request, but the PC sees that protection is still off.'],
+                ['Check link speed', '24 Gbps', '40 Gbps',
+                 'The actual link between the PC and display runs at 24 Gbps.', 'The PC sees 40 Gbps on its link to the Fuser. The speed on the display side is unknown.']
+            ]
+        };
+        let index = 0, playing = false;
+        function render() {
+            const zh = document.documentElement.dataset.lang === 'zh';
+            const inline = lab.dataset.path === 'fuser';
+            modes.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === lab.dataset.path));
+            steps.forEach((b, i) => b.setAttribute('aria-pressed', i === index));
+            play.textContent = playing ? (zh ? '■ 停止' : '■ Stop') : (zh ? '▶ 连播' : '▶ Play all');
+            const scene = scenes[zh ? 'zh' : 'en'][index];
+            const peer = inline ? (zh ? '融合器' : 'Fuser') : (zh ? '显示器' : 'Display');
+            const pc = zh ? '主机' : 'PC';
+            const asking = lab.dataset.phase === 'request';
+            const timeout = inline && index === 1;
+            const message = asking ? `${pc} → ${peer} · ${scene[0]}`
+                : timeout ? `${peer} × ${scene[2]}` : `${pc} ← ${peer} · ${scene[inline ? 2 : 1]}`;
+            lab.querySelector('.lab-message').textContent = message;
+            lab.querySelector('.lab-caption').textContent = asking ? questions[zh ? 'zh' : 'en'][index] : scene[inline ? 4 : 3];
+        }
+        function showPhase(phase, animate = true) {
+            lab.dataset.phase = phase;
+            const blocked = phase === 'reply' && lab.dataset.path === 'fuser' && index === 1;
+            route.classList.toggle('blocked', blocked);
+            route.replaceChildren();
+            if (!blocked) {
+                const signal = document.createElement('div');
+                signal.className = animate ? 'lab-signal' : 'lab-signal still';
+                route.append(signal);
+            }
+            render();
+        }
+        const clock = lab.querySelector('.lab-clock');
+        let nextStep, countdown, response;
+        function clearPlayback() {
+            clearTimeout(response);
+            clearTimeout(nextStep);
+            clearInterval(countdown);
+            clock.textContent = '';
+        }
+        function run(i, all = false) {
+            clearPlayback();
+            index = i;
+            playing = all;
+            showPhase('request');
+            response = setTimeout(() => showPhase('reply'), 2000);
+            if (!playing) return;
+            const duration = 7000;
+            const end = performance.now() + duration;
+            function tick() {
+                const seconds = Math.max(1, Math.ceil((end - performance.now()) / 1000));
+                clock.textContent = `${i + 1}/${steps.length} · ${seconds}s`;
+            }
+            tick();
+            countdown = setInterval(tick, 1000);
+            nextStep = setTimeout(() => {
+                if (i + 1 < steps.length) run(i + 1, true);
+                else { clearPlayback(); playing = false; render(); }
+            }, duration);
+        }
+        modes.forEach(b => b.onclick = () => {
+            lab.dataset.path = b.dataset.mode;
+            run(index, playing);
+        });
+        steps.forEach((b, i) => b.onclick = () => run(i));
+        play.onclick = () => {
+            if (!playing) return run(0, true);
+            clearPlayback();
+            playing = false;
+            showPhase('reply', false);
+        };
+        new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-lang'] });
+        showPhase('reply', false);
+    })();
+    </script>
+</body>
+</html>

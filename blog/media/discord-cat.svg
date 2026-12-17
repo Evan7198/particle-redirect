@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="142" height="150" viewBox="0 -6 142 150" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="fur" x2=".2" y2="1">
+      <stop stop-color="#ffe676"/><stop offset=".48" stop-color="#ffae46"/><stop offset="1" stop-color="#ff7843"/>
+    </linearGradient>
+    <linearGradient id="cream" x2="0" y2="1">
+      <stop stop-color="#fffbe4"/><stop offset=".68" stop-color="#ffe7c7"/><stop offset="1" stop-color="#ffb991"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".35" y2="1">
+      <stop stop-color="#c1bcff"/><stop offset=".45" stop-color="#8372d9"/><stop offset="1" stop-color="#494293"/>
+    </linearGradient>
+    <linearGradient id="lid" x2=".4" y2="1">
+      <stop stop-color="#a09aff"/><stop offset=".45" stop-color="#7165d8"/><stop offset="1" stop-color="#5046a7"/>
+    </linearGradient>
+    <path id="spark" d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8Z"/>
+  </defs>
+  <g fill="#ffe6a4">
+    <use href="#spark" x="23" y="35"/><use href="#spark" transform="translate(17 79) scale(.64)"/>
+    <circle cx="14" cy="42" r="1.4"/><circle cx="116" cy="16" r="1.6"/>
+  </g>
+  <use href="#spark" x="128" y="91" fill="#93fff0"/>
+  <g stroke="#29173d" stroke-width="2.6">
+    <!-- Hoodie and the curled end of the tabby tail. -->
+    <path d="M110 146Q128 134 125 116C122 100 137 99 141 112Q146 132 133 147" fill="url(#fur)"/>
+    <path d="M125 116C122 100 137 99 141 112Q133 110 125 116" fill="url(#cream)" stroke-width="1.6"/>
+    <path d="M126 121Q132 117 137 120Q131 120 126 126" fill="#d75a2a" stroke="none"/>
+    <path d="M45 147Q42 103 71 87Q117 78 131 146" fill="url(#violet)"/>
+    <path d="M95 118Q128 81 101 84L59 92 68 114" fill="#544595"/>
+    <path d="M105 104Q114 97 111 92M112 113Q125 118 125 135" stroke="#c6b8ff" stroke-width="1.7"/>
+    <g transform="translate(78 60) rotate(-8)">
+      <!-- Headband, rear cup and ears. -->
+      <path d="M-43 0C-46-66 51-66 47 3" stroke-width="12"/>
+      <path d="M-43 0C-46-66 51-66 47 3" stroke="#9886ef" stroke-width="6.8"/>
+      <path d="M-27-40Q-2-58 25-43" stroke="#ffe2ff" stroke-width="1.8"/>
+      <rect x="-50" y="-9" width="19" height="31" rx="9" fill="url(#violet)"/>
+      <path d="M-38-5Q-46-29-40-40Q-36-47-13-28M11-26Q32-45 39-41Q46-34 39-6" fill="url(#fur)"/>
+      <path d="M-36-16Q-39-31-36-35Q-32-36-21-25M23-25Q34-35 36-34Q39-31 35-18" fill="#ff8582" stroke-width="1.6"/>
+      <!-- Tabby stripes, cream muzzle and a wink. -->
+      <path d="M-41-1C-37-40 33-45 40-5L45 8 42 9Q51 31 19 36Q-19 44-38 26L-40 22-45 23-42 13-46 12Z" fill="url(#fur)"/>
+      <path d="M-31-20Q-18-32 2-31M30-30L36-36" stroke="#fff6b8" stroke-width="1.8"/>
+      <path d="M-21-28Q-20-18-16-16Q-13-17-15-30M-10-31Q-9-17-6-16Q-2-16-3-31M2-31Q4-20 8-18Q10-21 10-30M32-10Q23-10 19-5L35-5M33 2Q22 0 20 4L35 8M-40-5L-34-3-40-1" fill="#d75a2a" stroke="none"/>
+      <path d="M-40 17Q-22 18-15 9Q-11 6-7 11Q6 22 33 15Q32 34 2 36Q-30 39-40 17" fill="url(#cream)" stroke="none"/>
+      <path d="M-32-10Q-29-13-25-12M0-14Q5-16 10-13" stroke-width="2"/>
+      <ellipse cx="-26" cy="2" rx="5.4" ry="7.6" fill="#231634" stroke="none"/>
+      <circle cx="-28" cy="-1" r="2.1" fill="#fffdf0" stroke="none"/>
+      <path d="M-26 6L-24 5" stroke="#bc7a9d" stroke-width="1.6"/>
+      <path d="M-2 3Q4-4 12 1" stroke-width="3.3"/>
+      <g fill="#ff827a" stroke="none"><ellipse cx="-34" cy="11" rx="6" ry="3"/><ellipse cx="14" cy="11" rx="8" ry="3.6"/></g>
+      <path d="M-19 16Q-14 18-11 13Q-7 18-3 15C-5 27-16 27-19 16Z" fill="#873456" stroke-width="1.8"/>
+      <path d="M-14 21Q-11 19-8 21Q-10 25-14 21" fill="#ff9092" stroke="none"/>
+      <path d="M-15 9Q-12 7-7 9Q-11 16-15 9Z" stroke-width="1.5" fill="#963f50"/>
+      <path d="M-36 14L-51 12M-35 19L-48 22M17 15L27 13M16 20L25 23" stroke-width="1.6"/>
+      <!-- Ear cushion, lit ring and microphone. -->
+      <rect x="30" y="-12" width="24" height="36" rx="11" fill="#473569"/>
+      <rect x="37" y="-10" width="19" height="31" rx="9.5" fill="url(#violet)"/>
+      <rect x="41" y="-5" width="11" height="21" rx="5.5" stroke="#75f8da" stroke-width="2" fill="#493771"/>
+      <path d="M43-14L42-19M44 0L44 5" stroke="#f3eaff" stroke-width="1.8"/>
+      <path d="M43 22Q40 34 12 28" stroke-width="4.5"/>
+      <path d="M43 22Q40 34 12 28" stroke="#b69cea" stroke-width="1.3"/>
+      <rect x="4" y="23" width="13" height="8" rx="4" fill="#463264" stroke-width="2"/>
+    </g>
+    <!-- Laptop lid and paw. -->
+    <path d="M16 97Q15 92 21 92L82 96Q86 96 87 101L98 146H27Z" fill="url(#lid)"/>
+    <path d="M20 99Q19 95 23 95L81 99" stroke="#e0d7ff" stroke-width="1.8"/>
+    <path d="M20 102L70 99 28 135Z" fill="#cccaff" opacity=".13" stroke="none"/>
+    <path d="M20 141L115 146" stroke-width="5"/>
+    <path d="M20 141L115 146" stroke="#c7bcfc" stroke-width="2"/>
+    <path d="M91 135Q90 121 103 120Q118 117 119 133Q122 142 113 142Q108 145 103 142Q96 144 91 139Z" fill="url(#cream)"/>
+    <path d="M102 141L101 136M113 141L112 135" stroke-width="1.7"/>
+    <path d="M100 124L104 126 110 123" stroke="#ffb650" stroke-width="3"/>
+  </g>
+  <path transform="matrix(1 .057 .23 1 41 105)" fill="#fffaff" fill-rule="evenodd" d="M20.3 4.4a20 20 0 0 0-5-1.6l-.6 1.3a19 19 0 0 0-5.4 0l-.6-1.3a20 20 0 0 0-5 1.6Q-.5 10.7.1 18a20 20 0 0 0 6.1 3.1q.8-1 1.3-2.1l-2-1 .5-.4q6 2.8 12 0l.5.4-2 1q.5 1.1 1.3 2.1a20 20 0 0 0 6.1-3.1q.6-7.3-3.6-13.6ZM8 15.6a2.2 2.6 0 1 1 0-5.2 2.2 2.6 0 1 1 0 5.2Zm8 0a2.2 2.6 0 1 1 0-5.2 2.2 2.6 0 1 1 0 5.2Z"/>
+</svg>

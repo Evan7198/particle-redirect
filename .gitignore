@@ -1,0 +1,36 @@
+# Local tools, research, previews and original brand exports
+/.claude/
+/.research/
+/docs/design-skill-and-font-research.md
+/friendship/
+.vscode/
+.idea/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Build, test and development caches
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.cache/
+playwright-report/
+test-results/
+
+# Editor backups, temporary files and OS metadata
+*.bak
+*.orig
+*.tmp
+*.swp
+*~
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

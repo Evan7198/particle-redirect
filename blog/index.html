@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="pageTitle.index">DMA 作弊与检测笔记 · Particle Blog</title>
+    <meta name="description" content="记录 DMA 作弊案例，梳理检测向量，讲解背后的硬件原理。">
+    <meta name="theme-color" content="#ff4b91">
+
+    <!-- Open Graph / Discord Embed -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Particle Blog">
+    <meta property="og:url" content="https://particledma.top/blog/">
+    <meta property="og:title" content="DMA Cheating and Detection Notes · Particle Blog">
+    <meta property="og:description" content="Case notes on DMA cheating, anti-cheat detection vectors and the hardware behind them.">
+    <meta property="og:image" content="https://particledma.top/media/banner.png">
+
+    <link rel="icon" type="image/png" href="../media/logo.png">
+    <link rel="stylesheet" href="assets/blog.css">
+    <script src="posts.js" defer></script>
+    <script src="assets/blog.js" defer></script>
+</head>
+<body class="blog-index">
+    <div class="site">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <a class="brand" href="../" aria-label="Particle">
+                    <img class="brand-logo" src="../media/logo.png" alt="">
+                    <span class="brand-name">PARTICLE</span>
+                    <span class="brand-tag">Blog</span>
+                </a>
+                <nav class="nav" data-i18n-aria-label="nav.label" aria-label="主导航">
+                    <div class="nav-links">
+                        <a class="nav-link" href="../" data-i18n="nav.home">首页</a>
+                        <a class="nav-link" href="#posts" data-i18n="nav.posts">文章</a>
+                        <a class="nav-link" href="#community" data-i18n="community.title">合作伙伴</a>
+                        <a class="nav-link" href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener" data-i18n="nav.discord">加入 Discord</a>
+                    </div>
+                    <div class="lang">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <circle cx="12" cy="12" r="9.5"/>
+                            <ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>
+                            <path d="M2.5 12h19"/>
+                        </svg>
+                        <select id="language" aria-label="Switch language" data-i18n-aria-label="lang.label">
+                            <option value="en" lang="en">English</option>
+                            <option value="zh" lang="zh-CN">简体中文</option>
+                        </select>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main>
+            <header class="intro wrap">
+                <h1 data-i18n="hero.title">DMA 作弊与检测笔记</h1>
+                <p data-i18n="hero.desc">记录 DMA 作弊案例，梳理检测向量，讲解背后的硬件原理。</p>
+            </header>
+            <section class="posts wrap" id="posts" aria-labelledby="posts-title">
+                <div class="posts-head">
+                    <h2 id="posts-title" data-i18n="posts.title">文章</h2>
+                    <div class="filterbar" id="filterbar" hidden>
+                        <label class="search">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <input id="post-search" type="search" autocomplete="off" spellcheck="false" placeholder="搜索文章…" aria-label="搜索文章" data-i18n-placeholder="posts.searchPlaceholder" data-i18n-aria-label="posts.searchLabel">
+                        </label>
+                        <select id="tag-filter" aria-label="按标签筛选" data-i18n-aria-label="posts.filterLabel"></select>
+                    </div>
+                </div>
+
+                <div id="post-list"></div>
+
+                <div class="no-results" id="no-results" hidden>
+                    <p data-i18n="posts.noResults">没有匹配的文章，换个关键词或标签试试。</p>
+                    <button type="button" class="btn btn-ghost btn-sm" id="no-results-reset" data-i18n="posts.noResultsReset">清除筛选</button>
+                </div>
+
+                <div class="empty" id="empty-state">
+                    <h2 data-i18n="empty.title">还没有文章</h2>
+                    <p data-i18n="empty.desc">第一篇文章正在写入内存，敬请期待。</p>
+                    <a class="btn btn-ghost" href="../" data-i18n="empty.back">返回首页</a>
+                </div>
+            </section>
+        </main>
+
+        <section class="community wrap" id="community" aria-labelledby="community-title">
+            <h2 id="community-title" data-i18n="community.title">合作伙伴</h2>
+            <div id="friends">
+                <a href="https://sensory.ac/" target="_blank" rel="noopener noreferrer">
+                    <img src="media/sensorydma.png" width="28" height="28" alt="">
+                    SensoryDMA
+                </a>
+            </div>
+        </section>
+
+        <footer class="site-footer">
+            <div class="inner">
+                <span data-i18n="footer.rights">© 2026 Particle. 保留所有权利。</span>
+                <div class="footer-links">
+                    <a href="../" data-i18n="footer.home">首页</a>
+                    <a href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener">Discord</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+</body>
+</html>

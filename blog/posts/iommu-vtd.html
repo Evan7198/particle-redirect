@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IOMMU 与 VT-d：反作弊怎样限制并观测 DMA · Particle 博客</title>
+    <meta name="description" content="IOMMU 把 DMA 从物理地址直通改成按设备域翻译；反作弊用它隔离游戏内存，也从故障记录里读取设备、地址和读写类型。">
+    <meta name="theme-color" content="#ff4b91">
+
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Particle Blog">
+    <meta property="og:title" content="IOMMU 与 VT-d：反作弊怎样限制并观测 DMA">
+    <meta property="og:description" content="IOMMU 把 DMA 从物理地址直通改成按设备域翻译；反作弊用它隔离游戏内存，也从故障记录里读取设备、地址和读写类型。">
+
+    <link rel="icon" type="image/png" href="../../media/logo.png">
+    <link rel="stylesheet" href="../assets/blog.css">
+    <script src="../assets/blog.js" defer></script>
+    <style>
+        .prose { overflow-wrap: anywhere; }
+        .prose figure { margin: 2em 0; }
+        .prose figure img { width: 100%; height: auto; margin: 0 0 .65em; border-radius: 14px; }
+        .prose figcaption { font-size: .86em; line-height: 1.6; text-align: center; color: var(--muted); }
+        .prose table { width: 100%; border-collapse: collapse; }
+        .prose .table-scroll { overflow-x: auto; margin: 1.5em 0; }
+        .prose .table-scroll table { min-width: 760px; margin: 0; }
+        .prose caption { text-align: left; margin-bottom: .6em; font-weight: 600; }
+        .article-shell {
+            display: grid;
+            grid-template-columns: 200px minmax(0, 860px);
+            grid-template-areas: "toc article" "toc end";
+            column-gap: 24px;
+            align-items: start;
+            width: min(1120px, 100% - 40px);
+        }
+        .iv-toc {
+            grid-area: toc;
+            position: sticky;
+            top: 50%;
+            transform: translateY(-50%);
+            max-height: calc(100vh - 110px);
+            overflow-y: auto;
+            padding: 16px 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.03);
+        }
+        .iv-toc-label {
+            padding: 0 8px 9px;
+            font-size: 0.7rem;
+            line-height: 1.4;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--pink-1);
+            font-weight: 700;
+        }
+        .iv-toc nav { display: flex; flex-direction: column; gap: 2px; }
+        .iv-toc a {
+            display: block;
+            padding: 7px 9px;
+            border-left: 2px solid transparent;
+            border-radius: 0 8px 8px 0;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.82rem;
+            line-height: 1.42;
+            transition: color 0.18s var(--ease), border-color 0.18s var(--ease), background 0.18s var(--ease);
+        }
+        .iv-toc a:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+        .iv-toc a.is-active {
+            color: var(--text);
+            border-left-color: var(--pink-2);
+            background: rgba(255, 75, 145, 0.1);
+        }
+        .article-card { grid-area: article; }
+        .post-end { grid-area: end; }
+
+        .iv-sim {
+            margin: 1.75em 0;
+            padding: 18px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.035);
+        }
+        .iv-card-title { font-size: 0.95rem; font-weight: 650; color: var(--text); line-height: 1.45; margin-bottom: 10px; }
+        .iv-cases { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .iv-btn {
+            border: 1px solid var(--line-strong);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            border-radius: 10px;
+            padding: 7px 11px;
+            font: inherit;
+            font-size: 0.84rem;
+            line-height: 1.4;
+            cursor: pointer;
+            transition: border-color 0.18s var(--ease), background 0.18s var(--ease), transform 0.18s var(--ease);
+        }
+        .iv-btn:hover { border-color: var(--pink-1); background: rgba(255, 75, 145, 0.12); }
+        .iv-btn[aria-pressed="true"] { border-color: var(--pink-2); background: rgba(255, 75, 145, 0.2); }
+        .iv-btn:focus-visible, .iv-toc a:focus-visible { outline: 2px solid var(--pink-1); outline-offset: 2px; }
+        .iv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+        .iv-field {
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.18);
+            transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+        }
+        .iv-field span { display: block; font-size: 0.74rem; color: var(--muted); line-height: 1.4; }
+        .iv-field strong { display: block; margin-top: 3px; font-size: 0.94rem; color: var(--text); line-height: 1.45; overflow-wrap: anywhere; }
+        .iv-field.is-alert { border-color: rgba(255, 75, 145, 0.55); background: rgba(255, 75, 145, 0.1); }
+        .iv-log {
+            margin-top: 10px;
+            padding: 12px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.22);
+            transition: border-color 0.2s var(--ease);
+        }
+        .iv-log.is-fault { border-color: rgba(255, 75, 145, 0.65); }
+        .iv-log-head { font-size: 0.82rem; font-weight: 650; color: var(--pink-soft); margin-bottom: 8px; }
+        .iv-log-grid { display: grid; grid-template-columns: minmax(110px, 0.8fr) 1.4fr; gap: 5px 10px; font-size: 0.82rem; line-height: 1.45; }
+        .iv-log-grid span { color: var(--muted); font-family: var(--mono); font-size: 0.76rem; }
+        .iv-log-grid strong { color: var(--text); font-weight: 550; overflow-wrap: anywhere; }
+        .iv-note { font-size: 0.86rem; color: var(--pink-soft); margin: 10px 0 0 !important; line-height: 1.6; }
+        @media (max-width: 900px) {
+            .article-shell { display: block; width: min(860px, 100% - 40px); }
+            .iv-toc { display: none; }
+        }
+        @media (max-width: 760px) {
+            .article-shell { width: calc(100% - 32px); }
+        }
+        @media (max-width: 560px) {
+            .iv-grid { grid-template-columns: 1fr; }
+            .iv-sim { padding: 13px; }
+            .iv-btn { padding: 6px 9px; font-size: 0.79rem; }
+            .prose table { table-layout: fixed; font-size: .83rem; }
+            .prose .table-scroll table.compare { table-layout: auto; }
+            .prose th, .prose td { padding: 7px 5px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
+
+    <div class="site">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <a class="brand" href="../../" aria-label="Particle">
+                    <img class="brand-logo" src="../../media/logo.png" alt="">
+                    <span class="brand-name">PARTICLE</span>
+                    <span class="brand-tag">Blog</span>
+                </a>
+                <nav class="nav" data-i18n-aria-label="nav.label" aria-label="主导航">
+                    <div class="nav-links">
+                        <a class="nav-link" href="../../" data-i18n="nav.home">Home</a>
+                        <a class="nav-link" href="../" data-i18n="nav.posts">Posts</a>
+                        <a class="nav-link" href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener" data-i18n="nav.discord">Join Discord</a>
+                    </div>
+                    <div class="lang">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <circle cx="12" cy="12" r="9.5"/>
+                            <ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>
+                            <path d="M2.5 12h19"/>
+                        </svg>
+                        <select id="language" aria-label="Switch language" data-i18n-aria-label="lang.label">
+                            <option value="en" lang="en">English</option>
+                            <option value="zh" lang="zh-CN">简体中文</option>
+                        </select>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main>
+            <div class="article-shell">
+                <aside class="iv-toc">
+                    <div class="iv-toc-label"><span data-lang="zh">目录</span><span data-lang="en">Contents</span></div>
+                    <nav data-iv-toc="zh" data-lang="zh" lang="zh" aria-label="文章目录">
+                        <a href="#why" data-toc-target="why">01 · DMA 为什么会成为问题</a>
+                        <a href="#translation" data-toc-target="translation">02 · IOMMU 与 VT-d 基础</a>
+                        <a href="#enforce" data-toc-target="enforce">03 · 反作弊怎样限制 DMA</a>
+                        <a href="#faults" data-toc-target="faults">04 · 故障事件留下什么</a>
+                        <a href="#sim" data-toc-target="sim">05 · 翻译与故障日志模拟器</a>
+                        <a href="#limits" data-toc-target="limits">06 · 保护边界与局限</a>
+                        <a href="#vectors" data-toc-target="vectors">07 · 检测向量总结</a>
+                    </nav>
+                    <nav data-iv-toc="en" data-lang="en" lang="en" aria-label="Contents">
+                        <a href="#why" data-toc-target="why">01 · Why DMA is a problem</a>
+                        <a href="#translation" data-toc-target="translation">02 · IOMMU and VT-d basics</a>
+                        <a href="#enforce" data-toc-target="enforce">03 · How anti-cheat constrains DMA</a>
+                        <a href="#faults" data-toc-target="faults">04 · What fault events record</a>
+                        <a href="#sim" data-toc-target="sim">05 · Translation and fault-log simulator</a>
+                        <a href="#limits" data-toc-target="limits">06 · Protection limits</a>
+                        <a href="#vectors" data-toc-target="vectors">07 · Detection vectors</a>
+                    </nav>
+                </aside>
+                <div class="article-card">
+                    <header class="post-hero">
+                        <a class="back-link" href="../"><span aria-hidden="true">←</span><span data-i18n="post.back">Back to all posts</span></a>
+                        <h1>
+                            <span data-lang="zh">IOMMU 与 VT-d：反作弊怎样限制并观测 DMA</span>
+                            <span data-lang="en">IOMMU and VT-d: how anti-cheat constrains and observes DMA</span>
+                        </h1>
+                        <div class="post-meta">
+                            <time datetime="2026-12-17">2026-12-17</time>
+                            <span class="sep" aria-hidden="true"></span>
+                            <span><span data-lang="zh">约 9 分钟阅读</span><span data-lang="en">9 min read</span></span>
+                        </div>
+                        <div class="post-tags">
+                            <span class="tag">IOMMU</span>
+                            <span class="tag">VT-d</span>
+                            <span class="tag">DMA</span>
+                        </div>
+                    </header>
+
+                    <article class="article">
+                        <div class="prose" data-lang="zh" lang="zh">
+                            <p><strong>一张 DMA 卡插在 PCIe 槽里，发出读请求：地址 0x1A2B3000。它读到的会是游戏内存，还是一声总线错误？</strong></p>
+                            <p>答案取决于地址有没有经过 IOMMU。DMA 设备原本可以直接给出物理地址；启用 IOMMU 后，设备只能给出 I/O 虚拟地址（IOVA），每次读写都要先查地址翻译表。反作弊把“开启 IOMMU / VT-d”写进要求，就是要把“任意物理地址都能读”改成“只能访问被映射的缓冲区，越界就报错”。</p>
+
+                            <h2 data-guide="why">为什么 DMA 会成为反作弊的心腹大患？</h2>
+                            <p>正常 DMA 是性能的基础：网卡把收到的包写进内存，NVMe 把磁盘数据搬进内存，GPU 通过总线读命令缓冲区和纹理。设备不需要 CPU 逐字节搬运，所以延迟低、吞吐高。</p>
+                            <p>问题在于，传统 PCIe 设备请求里只带一个地址。没有地址翻译时，这个地址就是物理内存地址；只要设备知道（或猜到）游戏进程的物理页，就能绕过 CPU 和 Windows 直接读走数据。DMA 作弊卡把这条路用到了极致：插在游戏机的 PCIe 槽里，把读到的内容交给副机解析，主机上甚至不需要运行外挂进程。</p>
+                            <p>反作弊要做的不是把 DMA 全部禁掉，而是把 DMA 限制在“该去的缓冲区”。IOMMU 就是这层边界。</p>
+
+                            <h2 data-guide="translation">IOMMU 与 VT-d：从物理地址到 IOVA</h2>
+                            <p><strong>IOMMU（Input-Output Memory Management Unit）</strong>是位于 PCIe 设备和内存控制器之间的硬件。Intel 的实现叫 <strong>VT-d</strong>，AMD 平台通常叫 AMD-Vi 或 AMD IOMMU；不同平台细节不同，核心模型一致：设备请求不再直接落到物理地址，而是先经过一层地址翻译。</p>
+                            <p>一次 DMA 请求至少包含两部分信息：<strong>Requester ID</strong>（通常由 PCIe 总线号、设备号、功能号组成，例如 <code>03:00.0</code>）和 <strong>IOVA</strong>。IOMMU 用 Requester ID 找到设备所属的<strong>翻译域</strong>，再在该域的页表里把 IOVA 翻译成主机物理地址（HPA），同时检查读/写权限。没有映射、权限不符或地址越界，请求会被拒绝并产生故障记录。</p>
+                            <p>这带来三个直接结果：</p>
+                            <ul>
+                            <li><strong>同名地址不是同一页内存。</strong> GPU 域里的 <code>0x1000</code> 和 NVMe 域里的 <code>0x1000</code> 可以指向完全不同的物理页；也可以只有一个域映射了它。</li>
+                            <li><strong>权限可以区分读和写。</strong> 同一页可以映射成只读或读写。设备想写只读页，即使物理页存在也会被拦截。</li>
+                            <li><strong>设备只看得见自己的域。</strong> 一台 PCIe 设备如果没有被分配到某段内存的映射，它的 IOVA 直接查不到表，拿不到任何数据。</li>
+                            </ul>
+                            <figure><img src="../media/iommu/iommu-domains-zh.svg" width="640" height="280" loading="lazy" alt="图 1 · 每台 PCIe 设备在各自翻译域中查表，未映射的请求被 IOMMU 拒绝。"><figcaption>图 1 · 每台 PCIe 设备在各自翻译域中查表；DMA 卡请求未映射的游戏页时查表失败。</figcaption></figure>
+                            <p>需要把几个概念分开：IOMMU 是硬件通称；VT-d 是 Intel 的 IOMMU 规范，除了 DMA 重映射还包括中断重映射；<strong>硬件支持、固件开启、系统启用、某个设备是否真的处在受保护域中</strong>是四个不同问题。高级设备还可以使用 ATS（地址翻译缓存）和 PASID（进程地址空间标识）来优化翻译，但不是所有设备都支持，反作弊会按平台能力区别处理。</p>
+
+                            <h2 data-guide="enforce">反作弊怎样用 IOMMU 限制 DMA？</h2>
+                            <h3>1. 把“开启 IOMMU”变成平台门槛</h3>
+                            <p>最基础的一步不是写检测代码，而是要求玩家开启地址翻译。Riot 在 Vanguard 的公开说明里把 IOMMU 描述为“PCIe 设备和系统内存之间的防火墙”，并说明开启后设备必须使用虚拟地址，翻译表可以决定哪些物理页可达。Riot 的支持页面要求开启 BIOS 里的 VT-d / IOMMU，用户可以通过 <code>msinfo32</code> 的 “Kernel DMA Protection” 查看系统状态；不过 Riot 也说明 Vanguard 检查的是 BIOS 中 IOMMU 已启用，不强制要求 Windows 那一栏一定显示 On。</p>
+                            <p>Windows 自己的 <strong>Kernel DMA Protection</strong> 也使用系统 IOMMU：对 Thunderbolt、USB4 等热插拔 PCIe 设备，只有驱动声明支持 DMA 重映射（DMA-remapping）的设备才能自动启动并访问分配给它的内存区域；不兼容的驱动会被 <strong>DmaGuard</strong> 策略拦住，默认要等用户登录或解锁屏幕后才允许。微软文档同时注明，Kernel DMA Protection 只在操作系统加载后生效，开机阶段的 DMA 防护要由 UEFI 固件负责。</p>
+                            <h3>2. 每个设备关进自己的翻译域</h3>
+                            <p>开启 IOMMU 后，操作系统和驱动不会把所有物理内存都映射给每台设备。GPU 只能访问驱动为它映射的命令缓冲区和显存窗口；NVMe 只能访问队列和 I/O 缓冲区；网卡只能访问收发环。DMA 卡被枚举后也只会得到一个自己的域（如果驱动没有为它映射额外内存，这个域里可能只有自己的控制结构）。</p>
+                            <p>所以“让 DMA 只能读缓冲区”的准确说法是：<strong>操作系统只为设备建立指向指定缓冲区的 IOVA 映射，并可在页表里设置只读/读写权限</strong>。这并不意味着所有缓冲区都自动只读；真正的隔离来自“游戏进程的页面根本不在这个设备的域里”。DMA 卡就算报出 <code>0x1A2B3000</code>，只要这个 IOVA 在它的域里没有映射，IOMMU 就不会把它翻译成游戏内存的物理地址。</p>
+                            <h3>3. 把游戏内存标成不可达</h3>
+                            <p>Riot 进一步公开说明：IOMMU 可以让 Vanguard 把游戏内存标记为不可读；DMA 设备尝试读取时会触发硬件故障，拿不到数据。这里的“标记不可读”既可以是不给设备域建立映射，也可以是映射存在但权限只读/不可访问，具体取决于平台和驱动设计。核心效果相同：<strong>原本静默的物理内存读取，会变成一次被拒绝的翻译。</strong></p>
+                            <h3>4. 结合 VBS/HVCI 与驱动策略</h3>
+                            <p>IOMMU 管的是“设备能碰哪些页”，VBS/HVCI 管的是“Windows 内核和虚拟化层的内存完整性”，两者互补而不是替代。Riot 的 Pre-Check 把 Secure Boot、TPM 2.0、VBS/HVCI 和 IOMMU 放在同一套启动信任链里检查；攻击者如果试图通过恶意内核驱动替 DMA 卡改页表，HVCI 和驱动完整性检查会提高门槛。</p>
+                            <div class="table-scroll"><table class="compare">
+                            <caption>反作弊会关注的几层 IOMMU 保护</caption>
+                            <thead><tr><th scope="col">保护层</th><th scope="col">作用</th><th scope="col">边界</th></tr></thead>
+                            <tbody>
+                            <tr><td>UEFI / Pre-boot DMA Protection</td><td>操作系统加载前就初始化 IOMMU，阻止设备在启动早期访问内存</td><td>依赖主板固件；固件报告“已开启”不代表 IOMMU 真的在早期启动阶段初始化</td></tr>
+                            <tr><td>IOMMU / VT-d DMA 重映射</td><td>按设备域翻译 IOVA，检查映射和读写权限，未映射请求产生故障</td><td>需要固件开启、系统启用；设备共享域或驱动映射了不该映射的页时保护会打折</td></tr>
+                            <tr><td>Windows Kernel DMA Protection + DmaGuard</td><td>对热插拔 PCIe 设备，阻止不支持 DMA 重映射的驱动自动启动和 DMA</td><td>微软文档说明只在 OS 加载后生效；不覆盖所有旧接口和设备</td></tr>
+                            <tr><td>VBS / HVCI</td><td>保护内核代码、页表和驱动完整性，防止恶意驱动篡改映射</td><td>不是 DMA 地址翻译本身；需要 CPU 虚拟化功能和固件支持</td></tr>
+                            </tbody>
+                            </table></div>
+
+                            <h2 data-guide="faults">故障事件：被拒绝的读取会留下什么？</h2>
+                            <p>IOMMU 不只是一个“拦截器”，它还是“记录器”。以 Intel VT-d 为例，翻译失败时通常会产生一条或多条故障记录。按 VT-d 规范，关键寄存器包括：</p>
+                            <ul>
+                            <li><strong>Fault Recording Registers（FRCD0…n）</strong>：记录故障原因（如 Not Present、权限违例）、访问是读还是写、发起请求的 Source-ID、出错的地址（IOVA），以及可选的 PASID/ATS 信息。</li>
+                            <li><strong>Fault Status Register（FSTS）</strong>：记录是否有未处理的故障（PPF）、故障日志是否溢出（PFO），以及当前故障记录索引（FRI）。</li>
+                            <li><strong>Fault Event Control（FECTL）与 FEADDR / FEDATA</strong>：配置故障事件中断；当使能时，IOMMU 可以通过 MSI 通知处理器有新的故障记录。</li>
+                            </ul>
+                            <p>AMD-Vi 也有对应的 I/O 页故障事件记录，通常放在事件日志环形缓冲区里，包含域、地址和标志；Linux 内核会打印 <code>IO_PAGE_FAULT</code>，Windows 平台则通过各自的驱动/虚拟化层处理。具体寄存器布局和日志格式随平台、芯片组和固件变化，但语义一致：<strong>谁、读还是写、访问了哪个地址、因为什么被拒绝</strong>。</p>
+                            <p>对反作弊来说，这提供了冷冰冰的内存扫描之外的另一条观测面：当游戏运行时，如果某个非图形、非存储的 PCIe 设备（尤其是未知 Source-ID）反复对未映射地址发起读请求，并在 IOMMU 里生成 Not Present 故障，这就不是“正常播放视频”能解释的行为。反过来，<strong>一次故障也可能来自有 bug 的驱动、设备重置或错误配置</strong>，所以它更适合作为设备指纹/风险信号，而不是单独封禁依据。</p>
+                            <p>需要说清的一点：公开资料能确认 IOMMU 会产生故障记录、Riot 公开说会让游戏内存不可读并触发硬件故障；但 Vanguard 是否、以及怎样逐条读取 VT-d 的 FRCD，公开资料没有写出实现细节。从内核驱动或 Hypervisor 层读取 IOMMU 故障事件在技术上是常规能力，这正是 IOMMU 能成为检测向量的原因。</p>
+
+                            <h2 data-guide="sim">动手看：地址翻译与故障日志模拟器</h2>
+                            <p>下面用五种典型请求演示“设备给出的地址”如何经过 IOMMU。它是教学模型，字段按 Intel VT-d 的常见命名简化，不是某一台机器的实机日志。</p>
+                            <div class="iv-sim" data-iv-sim>
+                                <div class="iv-card-title">地址翻译与故障日志</div>
+                                <div class="iv-cases" role="group" aria-label="选择 DMA 请求">
+                                    <button type="button" class="iv-btn" data-iv-case="gpu" aria-pressed="true" data-device="RTX 4080 · Source-ID 01:00.0" data-domain="GPU 域（Domain 1）" data-iova="0x1000_0000" data-map="已映射 · 读 / 写" data-result="IOVA → HPA，允许访问" data-data="GPU 命令缓冲区数据" data-log="正常：无故障" data-alert="0" data-ppf="0" data-reason="—" data-rw="读 / 写" data-sid="01:00.0" data-faddr="—" data-msi="无" data-note="GPU 驱动把命令缓冲区映射到 GPU 自己的域，这是正常 DMA。">GPU 访问命令缓冲区</button>
+                                    <button type="button" class="iv-btn" data-iv-case="nvme" aria-pressed="false" data-device="NVMe SSD · Source-ID 02:00.0" data-domain="NVMe 域（Domain 2）" data-iova="0x2000_0000" data-map="已映射 · 读 / 写" data-result="IOVA → HPA，允许访问" data-data="磁盘读出的 I/O 缓冲区数据" data-log="正常：无故障" data-alert="0" data-ppf="0" data-reason="—" data-rw="读 / 写" data-sid="02:00.0" data-faddr="—" data-msi="无" data-note="NVMe 的队列和传输缓冲区只映射给 NVMe 域，它访问不到游戏进程的页。">NVMe 访问 I/O 缓冲区</button>
+                                    <button type="button" class="iv-btn" data-iv-case="dma_game" aria-pressed="false" data-device="未知 PCIe 设备 · Source-ID 03:00.0" data-domain="独立域（Domain 3）" data-iova="0x3000_0000（猜测的游戏页）" data-map="无映射（Not Present）" data-result="拒绝访问，不返回数据" data-data="无" data-log="记录故障：PPF = 1" data-alert="1" data-ppf="1" data-reason="Not Present（未映射）" data-rw="读" data-sid="03:00.0" data-faddr="0x3000_0000" data-msi="触发（若已使能）" data-note="DMA 卡不能直接指定物理地址；它给出的 IOVA 只在所属域里有意义，未映射就查表失败。">DMA 卡读取游戏内存</button>
+                                    <button type="button" class="iv-btn" data-iv-case="dma_ro" aria-pressed="false" data-device="未知 PCIe 设备 · Source-ID 03:00.0" data-domain="独立域（Domain 3）" data-iova="0x3000_1000（只读共享页）" data-map="仅读（Write = 0）" data-result="拒绝写入，不修改内存" data-data="无" data-log="记录故障：PPF = 1" data-alert="1" data-ppf="1" data-reason="Permission（写权限违例）" data-rw="写" data-sid="03:00.0" data-faddr="0x3000_1000" data-msi="触发（若已使能）" data-note="即使地址有映射，权限位也能区分读和写；只读页不会被偷偷写改。">DMA 卡写入只读页</button>
+                                    <button type="button" class="iv-btn" data-iv-case="iommu_off" aria-pressed="false" data-device="未知 PCIe 设备 · Source-ID 03:00.0" data-domain="无隔离（物理地址直通）" data-iova="0x1A2B_3000（物理地址）" data-map="不做翻译" data-result="直接访问物理内存" data-data="若物理地址存在则可读到内容" data-log="无 IOMMU 故障" data-alert="1" data-ppf="0 / 不可用" data-reason="—" data-rw="读" data-sid="未参与翻译" data-faddr="—" data-msi="无" data-note="没有启用 IOMMU 时，请求按物理地址直通，缺少地址翻译这层检查；这也是反作弊要求开启 IOMMU / VT-d 的原因。">IOMMU 未启用</button>
+                                </div>
+                                <div class="iv-grid">
+                                    <div class="iv-field"><span>发起设备 / Source-ID</span><strong data-iv-device>RTX 4080 · Source-ID 01:00.0</strong></div>
+                                    <div class="iv-field"><span>地址空间 / 翻译域</span><strong data-iv-domain>GPU 域（Domain 1）</strong></div>
+                                    <div class="iv-field"><span>设备给出的地址（IOVA）</span><strong data-iv-iova>0x1000_0000</strong></div>
+                                    <div class="iv-field"><span>映射与权限</span><strong data-iv-map>已映射 · 读 / 写</strong></div>
+                                    <div class="iv-field" data-iv-result-field><span>翻译结果</span><strong data-iv-result>IOVA → HPA，允许访问</strong></div>
+                                    <div class="iv-field" data-iv-data-field><span>返回数据</span><strong data-iv-data>GPU 命令缓冲区数据</strong></div>
+                                </div>
+                                <div class="iv-log" data-iv-log>
+                                    <div class="iv-log-head" data-iv-log-head>正常：无故障</div>
+                                    <div class="iv-log-grid">
+                                        <span>FSTS.PPF</span><strong data-iv-ppf>0</strong>
+                                        <span>Fault reason</span><strong data-iv-reason>—</strong>
+                                        <span>R/W</span><strong data-iv-rw>读 / 写</strong>
+                                        <span>Source-ID</span><strong data-iv-sid>01:00.0</strong>
+                                        <span>Faulting address</span><strong data-iv-faddr>—</strong>
+                                        <span>MSI fault event</span><strong data-iv-msi>无</strong>
+                                    </div>
+                                </div>
+                                <p class="iv-note" data-iv-note>GPU 驱动把命令缓冲区映射到 GPU 自己的域，这是正常 DMA。</p>
+                            </div>
+
+                            <h2 data-guide="limits">IOMMU 不是万能墙：反作弊还要看什么？</h2>
+                            <ul>
+                            <li><strong>没开启或没覆盖全部设备。</strong> IOMMU 关掉、BIOS 中只开了部分功能，或设备挂在没有正确隔离的 PCIe 拓扑后面，都会让隔离失效。Windows 的 Kernel DMA Protection 只覆盖操作系统加载之后的阶段；启动早期要靠固件预启动 DMA 防护。Riot 披露过部分主板固件“报告已开启、实际 IOMMU 未初始化”的漏洞，并推动主板厂商更新 BIOS。</li>
+                            <li><strong>驱动不兼容或共享域。</strong> 如果设备驱动没有加入 DMA 重映射，或者多个设备共享同一个翻译域，它们之间就可能互相访问内存。Windows 用 DmaGuard 策略限制不兼容的外部设备，但策略默认值和适用接口有限，不能替代设备拓扑检查。</li>
+                            <li><strong>映射了的内存依然可读。</strong> IOMMU 只能保证“没映射的不可访问”和“权限不符的不可写”，不能判断设备读自己合法缓冲区的数据算不算作弊。如果游戏把敏感数据共享到了设备可访问的缓冲区，IOMMU 不会替它保密。</li>
+                            <li><strong>故障日志不是作弊证明。</strong> 坏驱动、设备重置、固件 bug 也会产生翻译故障；故障日志还可能因为溢出（PFO）丢失记录。反作弊需要把 Source-ID、PCIe 设备、故障频率和对局行为关联起来看。</li>
+                            </ul>
+
+                            <h2 data-guide="vectors">从反作弊视角整理：IOMMU 相关的检测向量</h2>
+                            <table>
+                            <caption>IOMMU 保护与观测面清单</caption>
+                            <thead><tr><th scope="col">层次</th><th scope="col">可观测或被要求的项</th><th scope="col">反作弊怎样使用</th></tr></thead>
+                            <tbody>
+                            <tr><td>平台状态</td><td>BIOS 中 VT-d / AMD-Vi / IOMMU 是否启用；Windows 的 Kernel DMA Protection、VBS/HVCI、Secure Boot、TPM 状态；UEFI 预启动 DMA 防护</td><td>作为准入条件或风险标记；未开启 IOMMU 可能触发限制、要求修复或降低信任分</td></tr>
+                            <tr><td>设备与域</td><td>PCIe 配置空间中的设备 ID、驱动、DMA Remapping Policy；未知设备、不支持重映射的驱动、共享域的设备组</td><td>识别 DMA 卡或异常设备；确认哪些设备拥有独立翻译域</td></tr>
+                            <tr><td>翻译故障</td><td>Intel VT-d 的 FRCD/FSTS/FECTL 或 AMD-Vi 的 I/O 页故障事件：Source-ID、读/写、原因、故障地址、频率</td><td>发现设备对未映射内存的访问尝试；和游戏进程页范围、设备枚举、对局时间线关联</td></tr>
+                            <tr><td>关联行为</td><td>对局异常、硬件指纹变化、驱动加载、DMA 设备出现/移除</td><td>单项故障不直接等同作弊，组合证据用于提高复核优先级或风险分</td></tr>
+                            </tbody>
+                            </table>
+                            <p><strong>一句话总结：</strong>IOMMU 把 DMA 从“设备想读哪里就读哪里”改成“设备只能访问被映射的域”。它一方面让游戏内存对 DMA 卡变得不可达，另一方面把越界读取变成带有 Source-ID、访问类型和地址的故障事件。对 ACE、EAC、VGK 这类内核级反作弊来说，这既是降低 DMA 作弊成功率的基础设施，也是把“撞墙的设备”记录下来的观测入口。</p>
+
+                            <hr>
+                            <p>参考：<a href="https://learn.microsoft.com/en-us/windows/security/hardware-security/kernel-dma-protection-for-thunderbolt">Microsoft · Kernel DMA Protection</a> · <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/pci/enabling-dma-remapping-for-device-drivers">Microsoft · DMA Remapping for Drivers</a> · <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-dmaguard">Microsoft · DmaGuard Policy</a> · <a href="https://cdrdv2-public.intel.com/831418/vt-directed-io-spec.pdf">Intel · VT-d Architecture Specification</a> · <a href="https://www.kernel.org/doc/html/v5.19/x86/iommu.html">Linux Kernel · x86 IOMMU</a> · <a href="https://www.riotgames.com/en/news/vanguard-on-demand">Riot · Vanguard On-Demand</a> · <a href="https://www.riotgames.com/en/news/vanguard-security-update-motherboard">Riot · Pre-Boot DMA / IOMMU</a> · <a href="https://support.riotgames.com/en-us/riot/support-tools/enabling-iommu/">Riot · Enabling IOMMU</a> · <a href="https://playvalorant.com/en-us/news/game-updates/vanguard-x-valorant/">Vanguard × VALORANT</a></p>
+                        </div>
+                        <div class="prose" data-lang="en" lang="en">
+                            <p><strong>A DMA card in a PCIe slot sends a read request to <code>0x1A2B3000</code>. Does it get game memory back, or a bus error?</strong></p>
+                            <p>The answer depends on whether the address goes through an IOMMU. A DMA device could originally present a physical address directly. With an IOMMU enabled, it must present an I/O virtual address (IOVA), and every read or write goes through a translation table first. When anti-cheat requires IOMMU / VT-d, it is changing “any physical address is readable” into “only mapped buffers are reachable, and anything else faults.”</p>
+
+                            <h2 data-guide="why">Why is DMA such a serious problem for anti-cheat?</h2>
+                            <p>DMA is the basis of normal performance: a network card writes packets into memory, NVMe moves disk data into memory, and a GPU reads command buffers and textures over the bus. Devices don’t need the CPU to copy every byte, which keeps latency low and throughput high.</p>
+                            <p>The catch is that a traditional PCIe request carries only an address. Without translation, that address is a physical memory address. If the device knows or guesses the physical pages belonging to a game process, it can bypass the CPU and Windows and read that data directly. A DMA cheat card takes this route: it sits in the gaming PC’s PCIe slot, and a second PC parses what it reads. No cheat process has to run on the gaming PC at all.</p>
+                            <p>Anti-cheat doesn’t need to ban DMA. It needs to keep DMA inside the buffers it belongs in. The IOMMU is that boundary.</p>
+
+                            <h2 data-guide="translation">IOMMU and VT-d: from physical addresses to IOVA</h2>
+                            <p>An <strong>IOMMU (Input-Output Memory Management Unit)</strong> sits between PCIe devices and the memory controller. Intel’s implementation is <strong>VT-d</strong>; AMD platforms usually call theirs AMD-Vi or AMD IOMMU. Details differ, but the core model is the same: a device request no longer lands on a physical address directly. It passes through a translation step.</p>
+                            <p>A DMA request contains at least a <strong>Requester ID</strong> (normally bus, device and function, such as <code>03:00.0</code>) and an <strong>IOVA</strong>. The IOMMU uses the Requester ID to find the device’s <strong>translation domain</strong>, then translates the IOVA into a host physical address (HPA) through that domain’s page tables, checking read and write permissions. No mapping, wrong permissions or an out-of-range address means the request is rejected and a fault record can be produced.</p>
+                            <p>Three results follow directly:</p>
+                            <ul>
+                            <li><strong>The same address is not the same page.</strong> <code>0x1000</code> in the GPU domain and <code>0x1000</code> in the NVMe domain can point to different physical pages. One domain may map an address while the other doesn’t.</li>
+                            <li><strong>Permissions can distinguish reads from writes.</strong> A page can be mapped read-only or read/write. A write to a read-only page is rejected even though the physical page exists.</li>
+                            <li><strong>A device sees only its own domain.</strong> If a PCIe device has no mapping for a piece of memory, its IOVA lookup fails and it gets no data.</li>
+                            </ul>
+                            <figure><img src="../media/iommu/iommu-domains-en.svg" width="640" height="280" loading="lazy" alt="Figure 1 · Each PCIe device looks up addresses in its own domain; an unmapped request is rejected by the IOMMU."><figcaption>Figure 1 · Each PCIe device translates through its own domain. The DMA card’s request for an unmapped game page fails.</figcaption></figure>
+                            <p>Keep the terms separate. IOMMU is the generic hardware class. VT-d is Intel’s specification and also covers interrupt remapping. <strong>Hardware support, firmware enablement, OS activation and whether a particular device is really in a protected domain</strong> are four different questions. Advanced devices can also use ATS (address translation caches) and PASID (process address space IDs) to optimize translation, but not every device supports them; anti-cheat has to handle platform capabilities differently.</p>
+
+                            <h2 data-guide="enforce">How anti-cheat uses IOMMU to constrain DMA</h2>
+                            <h3>1. Make enabled IOMMU a platform requirement</h3>
+                            <p>The first step isn’t detection code; it is requiring address translation. In its public Vanguard material, Riot describes the IOMMU as a firewall between PCIe devices and system memory. With it enabled, devices must use virtual addresses and the translation tables decide which physical pages are reachable. Riot’s support page says to enable VT-d / IOMMU in BIOS and points users to the “Kernel DMA Protection” field in <code>msinfo32</code>. Riot also notes that Vanguard checks that IOMMU is enabled in BIOS and doesn’t require Windows to show Kernel DMA Protection as On.</p>
+                            <p>Windows’ own <strong>Kernel DMA Protection</strong> also uses the system IOMMU. For hot-pluggable PCIe devices such as Thunderbolt and USB4, only devices whose drivers opt into DMA remapping start automatically and get access to their assigned memory regions. Incompatible drivers are held back by the <strong>DmaGuard</strong> policy, which by default waits for an authorized user to sign in or unlock the screen. Microsoft notes that Kernel DMA Protection only applies after the OS loads; DMA protection during boot is the firmware’s job.</p>
+                            <h3>2. Put every device in its own translation domain</h3>
+                            <p>With an IOMMU enabled, the OS and drivers don’t map all physical memory to every device. A GPU gets its command buffers and framebuffer windows. NVMe gets queues and I/O buffers. A network card gets its rings. An enumerated DMA card gets its own domain too, and if its driver hasn’t mapped extra memory, that domain may contain only its control structures.</p>
+                            <p>So “DMA can only read buffers” really means: <strong>the OS builds IOVA mappings that point only to designated buffers, with read-only or read/write permissions in the page tables.</strong> It does not make every buffer read-only automatically. Isolation comes from game-process pages not being in the device’s domain at all. The DMA card can ask for <code>0x1A2B3000</code>, but if that IOVA is unmapped in its domain, the IOMMU will not turn it into a game page’s physical address.</p>
+                            <h3>3. Mark game memory unreachable</h3>
+                            <p>Riot goes further in public: the IOMMU lets Vanguard mark game memory as unreadable, so a DMA read triggers a hardware fault and returns no data. “Unreadable” can mean no mapping for the device domain, or a mapping with permissions that block access. The exact choice depends on platform and driver design. The result is the same: <strong>a silent physical-memory read becomes a denied translation.</strong></p>
+                            <h3>4. Combine it with VBS/HVCI and driver policy</h3>
+                            <p>IOMMU controls which pages a device can reach. VBS/HVCI protects Windows kernel and hypervisor memory integrity. They complement each other. Riot’s Pre-Check places Secure Boot, TPM 2.0, VBS/HVCI and IOMMU in one boot trust chain. If an attacker tries to use a malicious kernel driver to rewrite page tables for a DMA card, HVCI and driver integrity checks raise the cost.</p>
+                            <div class="table-scroll"><table class="compare">
+                            <caption>Protection layers anti-cheat can look at</caption>
+                            <thead><tr><th scope="col">Layer</th><th scope="col">Purpose</th><th scope="col">Boundary</th></tr></thead>
+                            <tbody>
+                            <tr><td>UEFI / Pre-boot DMA Protection</td><td>Initialize the IOMMU before the OS loads and block early DMA</td><td>Depends on motherboard firmware; “enabled” in firmware doesn’t guarantee the IOMMU was actually initialized early</td></tr>
+                            <tr><td>IOMMU / VT-d DMA remapping</td><td>Translate IOVAs per device domain, check mappings and read/write permissions, generate faults on misses</td><td>Requires firmware and OS enablement; protection weakens if devices share a domain or a driver maps the wrong pages</td></tr>
+                            <tr><td>Windows Kernel DMA Protection + DmaGuard</td><td>Keep hot-plug PCIe devices with remapping-incompatible drivers from starting automatically and performing DMA</td><td>Microsoft says it applies only after the OS loads; not every old interface or device is covered</td></tr>
+                            <tr><td>VBS / HVCI</td><td>Protect kernel code, page tables and driver integrity against tampering</td><td>Not DMA translation itself; requires CPU virtualization features and firmware support</td></tr>
+                            </tbody>
+                            </table></div>
+
+                            <h2 data-guide="faults">Fault events: what does a denied read leave behind?</h2>
+                            <p>The IOMMU is both a gatekeeper and a recorder. On Intel VT-d, a failed translation can produce one or more fault records. The key registers include:</p>
+                            <ul>
+                            <li><strong>Fault Recording Registers (FRCD0…n)</strong>: fault reason (such as Not Present or a permission violation), whether the access was a read or write, the requesting Source-ID, the failing address (IOVA) and optional PASID/ATS information.</li>
+                            <li><strong>Fault Status Register (FSTS)</strong>: whether a fault is pending (PPF), whether the fault log overflowed (PFO), and the current fault-record index (FRI).</li>
+                            <li><strong>Fault Event Control (FECTL), FEADDR and FEDATA</strong>: configure fault-event interrupts. When enabled, the IOMMU can notify the processor with an MSI that a new fault record exists.</li>
+                            </ul>
+                            <p>AMD-Vi records I/O page faults in an event-log ring buffer, with entries carrying the domain, address and flags; Linux prints <code>IO_PAGE_FAULT</code>, while Windows handles the events through its own driver and virtualization layers. Register layouts and log formats vary by platform, chipset and firmware, but the semantics are the same: <strong>who, read or write, which address and why it was rejected.</strong></p>
+                            <p>For anti-cheat that means an observation surface beyond memory scanning. While a game runs, if a PCIe device that is neither graphics nor storage — especially an unknown Source-ID — repeatedly reads unmapped addresses and produces Not Present faults in the IOMMU, “playing a video” does not explain it. But <strong>a fault can also come from a buggy driver, a device reset or misconfiguration</strong>, so it belongs in a device-fingerprint or risk signal, not as a standalone ban.</p>
+                            <p>Be precise about what’s public: IOMMU fault records are documented, and Riot publicly says game memory can be marked unreadable so translation throws a hardware fault. Whether Vanguard reads every VT-d FRCD record, and how, is not documented. Reading IOMMU fault events from a kernel driver or hypervisor is a normal platform capability, which is why the IOMMU can become a detection vector.</p>
+
+                            <h2 data-guide="sim">Try it: translation and fault-log simulator</h2>
+                            <p>Five typical requests show how an address from a device passes through the IOMMU. This is a teaching model using simplified Intel VT-d field names, not a log from a specific machine.</p>
+                            <div class="iv-sim" data-iv-sim>
+                                <div class="iv-card-title">Address translation and fault log</div>
+                                <div class="iv-cases" role="group" aria-label="Choose a DMA request">
+                                    <button type="button" class="iv-btn" data-iv-case="gpu" aria-pressed="true" data-device="RTX 4080 · Source-ID 01:00.0" data-domain="GPU domain (Domain 1)" data-iova="0x1000_0000" data-map="Mapped · read / write" data-result="IOVA → HPA, access allowed" data-data="GPU command buffer data" data-log="Normal: no fault" data-alert="0" data-ppf="0" data-reason="—" data-rw="Read / write" data-sid="01:00.0" data-faddr="—" data-msi="None" data-note="The GPU driver maps the command buffer into the GPU’s own domain. This is ordinary DMA.">GPU reads its command buffer</button>
+                                    <button type="button" class="iv-btn" data-iv-case="nvme" aria-pressed="false" data-device="NVMe SSD · Source-ID 02:00.0" data-domain="NVMe domain (Domain 2)" data-iova="0x2000_0000" data-map="Mapped · read / write" data-result="IOVA → HPA, access allowed" data-data="Disk data in the I/O buffer" data-log="Normal: no fault" data-alert="0" data-ppf="0" data-reason="—" data-rw="Read / write" data-sid="02:00.0" data-faddr="—" data-msi="None" data-note="NVMe queues and transfer buffers map only into the NVMe domain. It cannot reach pages belonging to the game process.">NVMe reads its I/O buffer</button>
+                                    <button type="button" class="iv-btn" data-iv-case="dma_game" aria-pressed="false" data-device="Unknown PCIe device · Source-ID 03:00.0" data-domain="Separate domain (Domain 3)" data-iova="0x3000_0000 (guessed game page)" data-map="No mapping (Not Present)" data-result="Access denied, no data returned" data-data="None" data-log="Fault recorded: PPF = 1" data-alert="1" data-ppf="1" data-reason="Not Present (unmapped)" data-rw="Read" data-sid="03:00.0" data-faddr="0x3000_0000" data-msi="Raised (if enabled)" data-note="A DMA card cannot choose a physical address. Its IOVA only means something inside its own domain; an unmapped lookup fails.">DMA card reads game memory</button>
+                                    <button type="button" class="iv-btn" data-iv-case="dma_ro" aria-pressed="false" data-device="Unknown PCIe device · Source-ID 03:00.0" data-domain="Separate domain (Domain 3)" data-iova="0x3000_1000 (read-only shared page)" data-map="Read only (Write = 0)" data-result="Write denied, memory unchanged" data-data="None" data-log="Fault recorded: PPF = 1" data-alert="1" data-ppf="1" data-reason="Permission (write violation)" data-rw="Write" data-sid="03:00.0" data-faddr="0x3000_1000" data-msi="Raised (if enabled)" data-note="Even when an address is mapped, permission bits distinguish reads from writes. A read-only page cannot be quietly overwritten.">DMA card writes a read-only page</button>
+                                    <button type="button" class="iv-btn" data-iv-case="iommu_off" aria-pressed="false" data-device="Unknown PCIe device · Source-ID 03:00.0" data-domain="No isolation (physical pass-through)" data-iova="0x1A2B_3000 (physical address)" data-map="No translation" data-result="Direct physical-memory access" data-data="Readable if the physical address exists" data-log="No IOMMU fault" data-alert="1" data-ppf="0 / unavailable" data-reason="—" data-rw="Read" data-sid="Not used in translation" data-faddr="—" data-msi="None" data-note="Without an IOMMU, the request goes straight to a physical address with no address-translation check. That is why anti-cheat requires IOMMU / VT-d to be enabled.">IOMMU disabled</button>
+                                </div>
+                                <div class="iv-grid">
+                                    <div class="iv-field"><span>Device / Source-ID</span><strong data-iv-device>RTX 4080 · Source-ID 01:00.0</strong></div>
+                                    <div class="iv-field"><span>Address space / domain</span><strong data-iv-domain>GPU domain (Domain 1)</strong></div>
+                                    <div class="iv-field"><span>Device address (IOVA)</span><strong data-iv-iova>0x1000_0000</strong></div>
+                                    <div class="iv-field"><span>Mapping and permissions</span><strong data-iv-map>Mapped · read / write</strong></div>
+                                    <div class="iv-field" data-iv-result-field><span>Translation result</span><strong data-iv-result>IOVA → HPA, access allowed</strong></div>
+                                    <div class="iv-field" data-iv-data-field><span>Returned data</span><strong data-iv-data>GPU command buffer data</strong></div>
+                                </div>
+                                <div class="iv-log" data-iv-log>
+                                    <div class="iv-log-head" data-iv-log-head>Normal: no fault</div>
+                                    <div class="iv-log-grid">
+                                        <span>FSTS.PPF</span><strong data-iv-ppf>0</strong>
+                                        <span>Fault reason</span><strong data-iv-reason>—</strong>
+                                        <span>R/W</span><strong data-iv-rw>Read / write</strong>
+                                        <span>Source-ID</span><strong data-iv-sid>01:00.0</strong>
+                                        <span>Faulting address</span><strong data-iv-faddr>—</strong>
+                                        <span>MSI fault event</span><strong data-iv-msi>None</strong>
+                                    </div>
+                                </div>
+                                <p class="iv-note" data-iv-note>The GPU driver maps the command buffer into the GPU’s own domain. This is ordinary DMA.</p>
+                            </div>
+
+                            <h2 data-guide="limits">IOMMU is not a magic wall: what else anti-cheat watches</h2>
+                            <ul>
+                            <li><strong>It may be off or miss devices.</strong> If IOMMU is disabled, only partly enabled in BIOS, or devices sit behind a PCIe topology without proper isolation, the boundary fails. Windows Kernel DMA Protection only covers the stage after the OS loads; early boot relies on firmware pre-boot DMA protection. Riot disclosed that some motherboard firmware reported protection as active while the IOMMU was not initialized early, and pushed BIOS updates.</li>
+                            <li><strong>Incompatible drivers and shared domains.</strong> If a driver hasn’t opted into DMA remapping, or several devices share one translation domain, they may reach each other’s memory. Windows uses DmaGuard to restrict incompatible external devices, but default policy and supported interfaces are limited; it doesn’t replace topology checks.</li>
+                            <li><strong>Mapped memory is still readable.</strong> The IOMMU enforces “unmapped means inaccessible” and “bad permissions means no write.” It cannot judge whether data read from a device’s legitimate buffer is cheating. If a game shares sensitive data into a device-accessible buffer, the IOMMU won’t keep the secret.</li>
+                            <li><strong>Faults aren’t proof of cheating.</strong> Buggy drivers, device resets and firmware bugs also produce translation faults, and logs can overflow (PFO). Anti-cheat needs to correlate Source-ID, PCIe device identity, fault frequency and match behavior.</li>
+                            </ul>
+
+                            <h2 data-guide="vectors">Detection vectors around IOMMU</h2>
+                            <table>
+                            <caption>IOMMU protection and observation surface</caption>
+                            <thead><tr><th scope="col">Layer</th><th scope="col">Observable or required item</th><th scope="col">How anti-cheat uses it</th></tr></thead>
+                            <tbody>
+                            <tr><td>Platform state</td><td>BIOS VT-d / AMD-Vi / IOMMU enabled; Windows Kernel DMA Protection, VBS/HVCI, Secure Boot, TPM; UEFI pre-boot DMA protection</td><td>Admission requirement or risk marker; disabled IOMMU may cause restrictions, remediation or a lower trust score</td></tr>
+                            <tr><td>Devices and domains</td><td>PCIe config-space device IDs, driver, DMA Remapping Policy; unknown devices, remapping-incompatible drivers, devices sharing a domain</td><td>Identify DMA cards or unusual devices; confirm which devices have separate translation domains</td></tr>
+                            <tr><td>Translation faults</td><td>Intel VT-d FRCD/FSTS/FECTL or AMD-Vi I/O page-fault events: Source-ID, read/write, reason, faulting address, frequency</td><td>Detect attempts to reach unmapped memory; correlate with game process page ranges, device enumeration and match timeline</td></tr>
+                            <tr><td>Associated behavior</td><td>Match anomalies, hardware fingerprint changes, driver loading, DMA devices appearing or disappearing</td><td>One fault isn’t cheating by itself; combined evidence raises review priority or risk score</td></tr>
+                            </tbody>
+                            </table>
+                            <p><strong>In one sentence:</strong> the IOMMU turns DMA from “a device reads wherever it wants” into “a device reaches only the domains mapped for it.” It makes game memory unreachable for a DMA card, and turns stray reads into fault events carrying a Source-ID, access type and address. For kernel-level anti-cheat such as ACE, EAC and VGK, that is both infrastructure that makes DMA cheating harder and an observation point that records which device hit the wall.</p>
+
+                            <hr>
+                            <p>Sources: <a href="https://learn.microsoft.com/en-us/windows/security/hardware-security/kernel-dma-protection-for-thunderbolt">Microsoft · Kernel DMA Protection</a> · <a href="https://learn.microsoft.com/en-us/windows-hardware/drivers/pci/enabling-dma-remapping-for-device-drivers">Microsoft · DMA Remapping for Drivers</a> · <a href="https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-dmaguard">Microsoft · DmaGuard Policy</a> · <a href="https://cdrdv2-public.intel.com/831418/vt-directed-io-spec.pdf">Intel · VT-d Architecture Specification</a> · <a href="https://www.kernel.org/doc/html/v5.19/x86/iommu.html">Linux Kernel · x86 IOMMU</a> · <a href="https://www.riotgames.com/en/news/vanguard-on-demand">Riot · Vanguard On-Demand</a> · <a href="https://www.riotgames.com/en/news/vanguard-security-update-motherboard">Riot · Pre-Boot DMA / IOMMU</a> · <a href="https://support.riotgames.com/en-us/riot/support-tools/enabling-iommu/">Riot · Enabling IOMMU</a> · <a href="https://playvalorant.com/en-us/news/game-updates/vanguard-x-valorant/">Vanguard × VALORANT</a></p>
+                        </div>
+                    </article>
+                </div>
+
+                <aside class="post-end">
+                    <div class="post-end-text">
+                        <p class="post-end-title" data-i18n="post.end">Thanks for reading</p>
+                        <p class="post-end-hint" data-i18n="post.endHint">Want to see more? Join our Discord community.</p>
+                    </div>
+                    <div class="actions">
+                        <a class="btn btn-ghost btn-sm" href="../" data-i18n="post.back">Back to all posts</a>
+                        <a class="btn btn-primary btn-sm" href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener" data-i18n="nav.discord">Join Discord</a>
+                    </div>
+                </aside>
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <div class="inner">
+                <span data-i18n="footer.rights">© 2026 Particle. All rights reserved.</span>
+                <div class="footer-links">
+                    <a href="../../" data-i18n="footer.home">Home</a>
+                    <a href="../">Blog</a>
+                    <a href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener">Discord</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+    (function () {
+        var heads = {
+            zh: {
+                title: 'IOMMU 与 VT-d：反作弊怎样限制并观测 DMA · Particle 博客',
+                desc: 'IOMMU 把 DMA 从物理地址直通改成按设备域翻译；反作弊用它隔离游戏内存，也从故障记录里读取设备、地址和读写类型。'
+            },
+            en: {
+                title: 'IOMMU and VT-d: how anti-cheat constrains and observes DMA · Particle Blog',
+                desc: 'IOMMU changes DMA from direct physical addressing to per-device translation. Anti-cheat uses it to isolate game memory and read device, address and access details from fault records.'
+            }
+        };
+        function syncHead(lang) {
+            var h = heads[lang] || heads.en;
+            document.title = h.title;
+            var m = document.querySelector('meta[name="description"]');
+            if (m) m.setAttribute('content', h.desc);
+            var ot = document.querySelector('meta[property="og:title"]');
+            if (ot) ot.setAttribute('content', h.title.replace(' · Particle 博客', '').replace(' · Particle Blog', ''));
+            var od = document.querySelector('meta[property="og:description"]');
+            if (od) od.setAttribute('content', h.desc);
+        }
+        var langSelect = document.getElementById('language');
+        if (langSelect) {
+            langSelect.addEventListener('change', function () { syncHead(langSelect.value); });
+        }
+        window.addEventListener('load', function () { syncHead(document.documentElement.getAttribute('data-lang') || 'en'); });
+
+        function initSim(root) {
+            var buttons = Array.prototype.slice.call(root.querySelectorAll('[data-iv-case]'));
+            var fields = {
+                device: root.querySelector('[data-iv-device]'),
+                domain: root.querySelector('[data-iv-domain]'),
+                iova: root.querySelector('[data-iv-iova]'),
+                map: root.querySelector('[data-iv-map]'),
+                result: root.querySelector('[data-iv-result]'),
+                data: root.querySelector('[data-iv-data]'),
+                logHead: root.querySelector('[data-iv-log-head]'),
+                ppf: root.querySelector('[data-iv-ppf]'),
+                reason: root.querySelector('[data-iv-reason]'),
+                rw: root.querySelector('[data-iv-rw]'),
+                sid: root.querySelector('[data-iv-sid]'),
+                faddr: root.querySelector('[data-iv-faddr]'),
+                msi: root.querySelector('[data-iv-msi]'),
+                note: root.querySelector('[data-iv-note]')
+            };
+            var log = root.querySelector('[data-iv-log]');
+            var resultField = root.querySelector('[data-iv-result-field]');
+            var dataField = root.querySelector('[data-iv-data-field]');
+            function update(btn) {
+                buttons.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+                var d = btn.dataset;
+                fields.device.textContent = d.device;
+                fields.domain.textContent = d.domain;
+                fields.iova.textContent = d.iova;
+                fields.map.textContent = d.map;
+                fields.result.textContent = d.result;
+                fields.data.textContent = d.data;
+                fields.logHead.textContent = d.log;
+                fields.ppf.textContent = d.ppf;
+                fields.reason.textContent = d.reason;
+                fields.rw.textContent = d.rw;
+                fields.sid.textContent = d.sid;
+                fields.faddr.textContent = d.faddr;
+                fields.msi.textContent = d.msi;
+                fields.note.textContent = d.note;
+                var alert = d.alert === '1';
+                if (log) log.classList.toggle('is-fault', alert);
+                if (resultField) resultField.classList.toggle('is-alert', alert);
+                if (dataField) dataField.classList.toggle('is-alert', alert);
+            }
+            buttons.forEach(function (b) {
+                b.addEventListener('click', function () { update(b); });
+            });
+            if (buttons.length) update(buttons[0]);
+        }
+
+        function initToc(nav) {
+            var lang = nav.getAttribute('data-iv-toc');
+            var scope = document.querySelector('.prose[data-lang="' + lang + '"]');
+            if (!scope) return;
+            var links = Array.prototype.slice.call(nav.querySelectorAll('[data-toc-target]'));
+            function heading(id) { return scope.querySelector('[data-guide="' + id + '"]'); }
+            function setActive(id) {
+                links.forEach(function (a) {
+                    var on = a.getAttribute('data-toc-target') === id;
+                    a.classList.toggle('is-active', on);
+                    if (on) a.setAttribute('aria-current', 'location');
+                    else a.removeAttribute('aria-current');
+                });
+            }
+            links.forEach(function (a) {
+                a.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var id = a.getAttribute('data-toc-target');
+                    var target = heading(id);
+                    if (target) {
+                        setActive(id);
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            });
+            var ticking = false;
+            function onScroll() {
+                if (ticking) return;
+                ticking = true;
+                window.requestAnimationFrame(function () {
+                    ticking = false;
+                    if (!scope.getClientRects().length) return;
+                    var activeId = links.length ? links[0].getAttribute('data-toc-target') : null;
+                    links.forEach(function (a) {
+                        var target = heading(a.getAttribute('data-toc-target'));
+                        if (target && target.getBoundingClientRect().top <= 220) activeId = a.getAttribute('data-toc-target');
+                    });
+                    if (activeId) setActive(activeId);
+                });
+            }
+            window.addEventListener('scroll', onScroll, { passive: true });
+            window.addEventListener('resize', onScroll);
+            if (scope.getClientRects().length) onScroll();
+        }
+
+        Array.prototype.forEach.call(document.querySelectorAll('[data-iv-sim]'), initSim);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-iv-toc]'), initToc);
+    })();
+    </script>
+</body>
+</html>

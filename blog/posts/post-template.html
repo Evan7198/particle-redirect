@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--
+        Particle Blog 文章页模板
+
+        使用步骤：
+        1. 把本文件复制到同目录下，改名为 <slug>.html，例如 first-post.html
+           （文件名只用小写字母、数字和连字符，不要有空格或中文）。
+        2. 修改下面的 <title>、description，以及文章头部的中英文标题、日期、标签和阅读时长。
+        3. 用正文替换两个 .prose 块里的示例内容；只写一种语言时，把另一种语言的整块删掉即可。
+        4. 打开 blog/posts.js，在 window.BLOG_POSTS 数组里加入这篇文章的信息，
+           博客首页的列表、标签筛选和搜索就会自动包含它。
+    -->
+    <title>文章标题 · Particle 博客</title>
+    <meta name="description" content="在此填写文章摘要，用于搜索结果和分享卡片。">
+    <meta name="theme-color" content="#ff4b91">
+
+    <!-- Open Graph / Discord Embed -->
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Particle Blog">
+    <meta property="og:title" content="文章标题">
+    <meta property="og:description" content="在此填写文章摘要。">
+
+    <link rel="icon" type="image/png" href="../../media/logo.png">
+    <link rel="stylesheet" href="../assets/blog.css">
+    <script src="../assets/blog.js" defer></script>
+</head>
+<body>
+    <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
+
+    <div class="site">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <a class="brand" href="../../" aria-label="Particle">
+                    <img class="brand-logo" src="../../media/logo.png" alt="">
+                    <span class="brand-name">PARTICLE</span>
+                    <span class="brand-tag">Blog</span>
+                </a>
+                <nav class="nav" data-i18n-aria-label="nav.label" aria-label="主导航">
+                    <div class="nav-links">
+                        <a class="nav-link" href="../../" data-i18n="nav.home">首页</a>
+                        <a class="nav-link" href="../" data-i18n="nav.posts">文章</a>
+                        <a class="nav-link" href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener" data-i18n="nav.discord">加入 Discord</a>
+                    </div>
+                    <div class="lang">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <circle cx="12" cy="12" r="9.5"/>
+                            <ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>
+                            <path d="M2.5 12h19"/>
+                        </svg>
+                        <select id="language" aria-label="Switch language" data-i18n-aria-label="lang.label">
+                            <option value="en" lang="en">English</option>
+                            <option value="zh" lang="zh-CN">简体中文</option>
+                        </select>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main>
+            <div class="article-shell">
+                <div class="article-card">
+                    <header class="post-hero">
+                        <a class="back-link" href="../"><span aria-hidden="true">←</span><span data-i18n="post.back">返回全部文章</span></a>
+                        <h1>
+                            <span data-lang="zh">在这里写中文标题</span>
+                            <span data-lang="en">Write the English title here</span>
+                        </h1>
+                        <div class="post-meta">
+                            <time datetime="2026-12-17">2026-12-17</time>
+                            <span class="sep" aria-hidden="true"></span>
+                            <span><span data-lang="zh">约 5 分钟阅读</span><span data-lang="en">5 min read</span></span>
+                        </div>
+                        <div class="post-tags">
+                            <span class="tag" data-tag-key="公告">公告</span>
+                        </div>
+                    </header>
+
+                    <article class="article">
+                        <!-- 中文正文 -->
+                        <div class="prose" data-lang="zh">
+                            <p>这里是中文正文的开头。把这一段开始的内容替换成你的文章。</p>
+
+                            <h2>二级标题</h2>
+                            <p>正文段落。支持 <strong>加粗</strong>、<a href="https://example.com">链接</a> 和 <code>行内代码</code>。</p>
+
+                            <blockquote>
+                                <p>引用块适合放重点结论或者一句话摘要。</p>
+                            </blockquote>
+
+                            <ul>
+                                <li>无序列表项</li>
+                                <li>无序列表项</li>
+                            </ul>
+
+                            <pre><code>// 代码块示例
+console.log("Hello, Particle");</code></pre>
+                        </div>
+
+                        <!-- English body -->
+                        <div class="prose" data-lang="en">
+                            <p>This is the opening paragraph in English. Replace everything from here with your article.</p>
+
+                            <h2>Section heading</h2>
+                            <p>Body text. Supports <strong>bold</strong>, <a href="https://example.com">links</a> and <code>inline code</code>.</p>
+
+                            <blockquote>
+                                <p>Use a blockquote for a key takeaway or a short summary.</p>
+                            </blockquote>
+
+                            <ul>
+                                <li>List item</li>
+                                <li>List item</li>
+                            </ul>
+
+                            <pre><code>// Code block example
+console.log("Hello, Particle");</code></pre>
+                        </div>
+                    </article>
+                </div>
+
+                <aside class="post-end">
+                    <div class="post-end-text">
+                        <p class="post-end-eof" aria-hidden="true">// EOF</p>
+                        <p class="post-end-title" data-i18n="post.end">感谢阅读</p>
+                        <p class="post-end-hint" data-i18n="post.endHint">想看更多内容，欢迎加入我们的 Discord 社区。</p>
+                    </div>
+                    <div class="actions">
+                        <a class="btn btn-ghost btn-sm" href="../" data-i18n="post.back">返回全部文章</a>
+                        <a class="btn btn-primary btn-sm" href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener" data-i18n="nav.discord">加入 Discord</a>
+                    </div>
+                </aside>
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <div class="inner">
+                <span data-i18n="footer.rights">© 2026 Particle. 保留所有权利。</span>
+                <div class="footer-links">
+                    <a href="../../" data-i18n="footer.home">首页</a>
+                    <a href="../">Blog</a>
+                    <a href="https://discord.gg/83DxUEvSX4" target="_blank" rel="noopener">Discord</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+</body>
+</html>
