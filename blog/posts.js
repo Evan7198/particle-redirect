@@ -1,5 +1,25 @@
 window.BLOG_POSTS = [
   {
+    "slug": "pcileech-fpga",
+    "date": "2026-12-16",
+    "tags": [
+      "FPGA",
+      "PCIe",
+      "PCILeech",
+      "DMA"
+    ],
+    "cover": "media/covers/fpga-probe.svg",
+    "readTime": 60,
+    "title": {
+      "zh": "FPGA PCIe PCILeech 项目学习笔记：从配置空间到 TLP",
+      "en": "FPGA PCIe PCILeech study notes: from configuration space to TLPs"
+    },
+    "excerpt": {
+      "zh": "以 RTL8111 网卡为例，从影子配置空间、Writemask 与 RW1C，到 Core 参数、BAR 映射、TLP 回应、Zero4K、mmiotrace 与 DNA 校验。",
+      "en": "A hands-on PCILeech FPGA firmware tutorial built around a Realtek RTL8111 NIC: shadow configuration space, masks, RW1C, BAR mapping, TLP replies, Zero4K, mmiotrace and DNA."
+    }
+  },
+  {
     "slug": "fuser-display",
     "date": "2026-12-17",
     "tags": [
